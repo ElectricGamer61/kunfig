@@ -1,0 +1,7 @@
+# Backups install.sh and install.ps1 create before replacing a config
+*.backup.*
+
+# Windows / OneDrive noise
+Thumbs.db
+desktop.ini
+:Zone.Identifier
