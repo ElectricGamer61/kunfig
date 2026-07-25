@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT="${PROJECTS_DIR:-$HOME/projects}"
+ROOT="${PROJECTS_DIR:-${FM_HOME:-$HOME/kun-agent-workspace}/projects}"
 mkdir -p "$ROOT"
 
 printf "%-24s %-12s %-8s %-10s %s\n" "PROJECT" "BRANCH" "STATUS" "AGENTS" "REMOTE"

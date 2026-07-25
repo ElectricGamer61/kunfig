@@ -84,31 +84,47 @@ runs it for you at the end.
 
 ---
 
-## Try it without risking your own code
+## Where your code lives
 
-```bash
-~/.kunfig/scripts/add-repo.sh kunchenguid/treehouse
-```
-
-Then, in FirstMate:
+FirstMate keeps project clones in its own workspace:
 
 ```text
-Dispatch a Scout to inspect ~/projects/treehouse. Do not modify anything.
+~/kun-agent-workspace/projects/<repo>
 ```
 
-Delete `~/projects/treehouse` when you are done.
+That is FirstMate's convention, not this repo's. It reads projects from there
+and only crewmates change them.
 
-## Your own repositories, when you want them
+The idiomatic way to add a project is to just ask FirstMate:
+
+```text
+clone kunchenguid/treehouse and tell me what it does. don't change anything.
+```
+
+It clones into `projects/` itself and dispatches a Scout.
+
+## Adding projects by hand
+
+If you would rather do it yourself:
+
+```bash
+~/.kunfig/scripts/add-repo.sh kunchenguid/treehouse   # any public repo
+~/.kunfig/scripts/project-inventory.sh                # what you have locally
+```
+
+And for your own repositories:
 
 ```bash
 gh auth login
-~/.kunfig/scripts/clone-github-repos.sh          # pick from a list
-~/.kunfig/scripts/add-repo.sh OWNER/REPO         # one at a time
-~/.kunfig/scripts/project-inventory.sh           # what you have locally
+~/.kunfig/scripts/clone-github-repos.sh               # pick from a list
 ```
 
-They land in `~/projects/`. Nothing here touches your GitHub account until you
-run `gh auth login` yourself.
+Nothing here touches your GitHub account until you run `gh auth login`
+yourself. `add-repo.sh` refuses to overwrite an existing directory, so it
+cannot clobber local work.
+
+Set `PROJECTS_DIR` to override the destination, or `FM_HOME` if you run a
+secondmate with its own workspace.
 
 ---
 
@@ -144,8 +160,10 @@ Deliberate choices, not oversights.
   `macos_window_background_blur`, which Windows does not have. Copying the
   opacity alone just makes the window see-through, so this uses the Windows 11
   Acrylic backdrop, which is the actual equivalent.
-- **Code belongs in `~/projects`, not `/mnt/c`.** Working off the Windows drive
-  from WSL is slow, breaks file permissions, and breaks file watchers.
+- **Code belongs on the Linux filesystem, not `/mnt/c`.** Working off the
+  Windows drive from WSL is slow, breaks file permissions, and breaks file
+  watchers. Clone into `~/kun-agent-workspace/projects/` rather than pointing
+  agents at a folder in `C:\Users\...`.
 
 ---
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-DEST_ROOT="${PROJECTS_DIR:-$HOME/projects}"
+DEST_ROOT="${PROJECTS_DIR:-${FM_HOME:-$HOME/kun-agent-workspace}/projects}"
 mkdir -p "$DEST_ROOT"
 
 if ! gh auth status >/dev/null 2>&1; then

@@ -83,7 +83,8 @@ fi
 
 echo
 echo "== Projects =="
-[ -d "$HOME/projects" ] && ok "$HOME/projects" || bad "missing $HOME/projects"
+PROJ="${FM_HOME:-$HOME/kun-agent-workspace}/projects"
+[ -d "$PROJ" ] && ok "$PROJ" || bad "missing $PROJ"
 
 echo
 if [ "$FAIL" -eq 0 ]; then

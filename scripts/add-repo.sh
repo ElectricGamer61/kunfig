@@ -3,7 +3,7 @@ set -euo pipefail
 
 URL="${1:-}"
 NAME="${2:-}"
-DEST_ROOT="${PROJECTS_DIR:-$HOME/projects}"
+DEST_ROOT="${PROJECTS_DIR:-${FM_HOME:-$HOME/kun-agent-workspace}/projects}"
 
 if [ -z "$URL" ]; then
   echo "Usage: $0 <github-url-or-owner/repo> [local-name]"

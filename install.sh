@@ -250,7 +250,7 @@ for l in 'export PATH="$HOME/.local/bin:$HOME/.opencode/bin:$PATH"' \
   grep -qxF "$l" "$HOME/.bashrc" || echo "$l" >> "$HOME/.bashrc"
 done
 
-mkdir -p "$HOME/projects"
+mkdir -p "${FM_HOME:-$HOME/kun-agent-workspace}/projects"
 
 # ---------------------------------------------------------------------------
 log "Bootstrapping Neovim plugins"
