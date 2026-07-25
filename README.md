@@ -103,28 +103,35 @@ clone kunchenguid/treehouse and tell me what it does. don't change anything.
 
 It clones into `projects/` itself and dispatches a Scout.
 
-## Adding projects by hand
+Cloning by hand is deliberately not supported here. FirstMate keeps a project
+registry at `data/projects.md` and writes to it as it clones; dropping a
+checkout into `projects/` yourself leaves the registry out of sync, and
+FirstMate will refuse to dispatch project work until you rebuild it.
 
-If you would rather do it yourself:
+If you have already cloned something by hand, tell FirstMate:
 
-```bash
-~/.kunfig/scripts/add-repo.sh kunchenguid/treehouse   # any public repo
-~/.kunfig/scripts/project-inventory.sh                # what you have locally
+```text
+rebuild the project registry from the cloned projects
 ```
 
-And for your own repositories:
+For your own repositories, authenticate once and then just ask:
 
 ```bash
 gh auth login
-~/.kunfig/scripts/clone-github-repos.sh               # pick from a list
 ```
 
-Nothing here touches your GitHub account until you run `gh auth login`
-yourself. `add-repo.sh` refuses to overwrite an existing directory, so it
-cannot clobber local work.
+```text
+clone my repo <name> and give me a tour. don't change anything.
+```
 
-Set `PROJECTS_DIR` to override the destination, or `FM_HOME` if you run a
-secondmate with its own workspace.
+To see what is currently checked out:
+
+```bash
+~/.kunfig/scripts/project-inventory.sh
+```
+
+Set `PROJECTS_DIR` to point the inventory somewhere else, or `FM_HOME` if you
+run a secondmate with its own workspace.
 
 ---
 

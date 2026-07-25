@@ -279,7 +279,8 @@ $(printf '\033[1;32m  Done.\033[0m')
     pi                start Pi (run this inside Herdr)
 
   Your config lives in $DOTFILES. Edit it there; the changes are live.
-  Nothing has touched your GitHub account. When you want your repos local:
-    gh auth login && $DOTFILES/scripts/clone-github-repos.sh
+  Nothing has touched your GitHub account. When you want your repos local,
+  run 'gh auth login', then ask FirstMate to clone them - it maintains its
+  own project registry, so let it do the cloning.
 
 EOF
