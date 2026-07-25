@@ -30,6 +30,10 @@ Plus the shell Kun actually works in: **zsh** with autosuggestions and syntax
 highlighting, a **starship** prompt, **Neovim** with his rose-pine config, and
 `rg` `fd` `fzf` `jq` `lazygit`.
 
+It also fixes two things WSL gets wrong out of the box: URLs now open in your
+Windows browser (so OAuth logins actually complete), and the runtime libraries
+Electron apps need are installed up front.
+
 ---
 
 ## Install

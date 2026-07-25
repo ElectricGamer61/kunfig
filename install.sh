@@ -93,7 +93,8 @@ sudo apt update
 sudo apt install -y \
   git jq curl unzip ca-certificates gnupg build-essential \
   ripgrep fd-find fzf neovim \
-  zsh zsh-autosuggestions zsh-syntax-highlighting
+  zsh zsh-autosuggestions zsh-syntax-highlighting \
+  libnss3 libasound2t64 libxss1
 sudo apt install -y lazygit 2>/dev/null || warn "lazygit not in apt; will fetch it from upstream"
 
 # Ubuntu ships fd as fdfind to avoid a name clash; the configs expect `fd`.
@@ -204,6 +205,32 @@ link() {
   ln -sfn "$target" "$dest"
   echo "    $dest"
 }
+
+log "Browser handoff"
+# WSL has no browser, so anything that opens a URL - codex login, gh auth,
+# herdr - fails silently with "No such file or directory". Ubuntu dropped the
+# wslu package that used to solve this, so ship a minimal equivalent.
+cat > "$HOME/.local/bin/wslview" <<'WSLVIEW'
+#!/usr/bin/env bash
+# Open a URL or file with the Windows default application.
+set -euo pipefail
+[ $# -ge 1 ] || { echo "usage: wslview <url-or-file>" >&2; exit 2; }
+target="$1"
+# Local paths need translating to Windows form; URLs pass through untouched.
+if [ -e "$target" ]; then
+  target="$(wslpath -w "$(readlink -f "$target")")"
+fi
+powershell.exe -NoProfile -NonInteractive \
+  -Command "Start-Process -- '$target'" >/dev/null 2>&1
+WSLVIEW
+chmod +x "$HOME/.local/bin/wslview"
+
+# Most CLIs call xdg-open rather than reading $BROWSER.
+printf '#!/usr/bin/env bash\nexec "$HOME/.local/bin/wslview" "$@"\n' > "$HOME/.local/bin/xdg-open"
+chmod +x "$HOME/.local/bin/xdg-open"
+ln -sfn "$HOME/.local/bin/wslview" "$HOME/.local/bin/sensible-browser"
+ln -sfn "$HOME/.local/bin/wslview" "$HOME/.local/bin/x-www-browser"
+echo "    wslview, xdg-open, sensible-browser"
 
 log "Linking configs"
 # The real files stay in $DOTFILES and $HOME points at them, so editing the

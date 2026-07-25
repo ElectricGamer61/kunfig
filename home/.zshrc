@@ -5,6 +5,10 @@
 export PATH="$HOME/.local/bin:$HOME/.opencode/bin:$PATH"
 export EDITOR=nvim
 
+# WSL has no native browser. wslview hands URLs to the Windows default
+# browser, which is what OAuth logins (codex, gh, herdr) need to complete.
+export BROWSER="$HOME/.local/bin/wslview"
+
 export NVM_DIR="$HOME/.nvm"
 [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
 
