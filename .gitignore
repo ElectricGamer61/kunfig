@@ -5,3 +5,11 @@
 Thumbs.db
 desktop.ini
 :Zone.Identifier
+
+# Herdr writes runtime state into its config directory, which is symlinked
+# into this repo. Logs contain machine paths and OAuth callback URLs from
+# sign-in attempts; sockets and session state are per-machine by nature.
+home/.config/herdr/*.log
+home/.config/herdr/*.sock
+home/.config/herdr/session.json
+home/.config/herdr/.plugins.lock
