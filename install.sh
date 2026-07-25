@@ -232,6 +232,12 @@ ln -sfn "$HOME/.local/bin/wslview" "$HOME/.local/bin/sensible-browser"
 ln -sfn "$HOME/.local/bin/wslview" "$HOME/.local/bin/x-www-browser"
 echo "    wslview, xdg-open, sensible-browser"
 
+log "Commands"
+# quota-axi is shaped for agents; `quota` prints the same data for a human.
+ln -sfn "$DOTFILES/bin/quota" "$HOME/.local/bin/quota"
+chmod +x "$DOTFILES/bin/"*.sh "$DOTFILES/bin/quota" 2>/dev/null || true
+echo "    quota"
+
 log "Linking configs"
 # The real files stay in $DOTFILES and $HOME points at them, so editing the
 # repo edits your live config with no rebuild step.

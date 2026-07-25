@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""Quota for Claude, Codex, and friends - for humans rather than agents.
+
+  quota                  one-shot summary
+  quota --watch          live panel, refreshes every 60s (for a side pane)
+  quota claude           a single provider
+  quota claude,cursor    several
+
+quota-axi emits agent-shaped TOON/JSON; this prints percent left and when each
+window resets, in local time.
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+from datetime import datetime, timezone
+
+BOLD, DIM, RESET = "\033[1m", "\033[2m", "\033[0m"
+GREEN, YELLOW, RED, CYAN = "\033[32m", "\033[33m", "\033[31m", "\033[36m"
+
+LOGIN_HINT = {"claude": "claude", "codex": "codex login"}
+
+args = [a for a in sys.argv[1:]]
+WATCH = "--watch" in args or "-w" in args
+args = [a for a in args if not a.startswith("-")]
+PROVIDERS = args[0] if args else "claude,codex"
+
+
+def colour(pct):
+    return GREEN if pct >= 50 else YELLOW if pct >= 20 else RED
+
+
+def fetch():
+    try:
+        proc = subprocess.run(
+            ["quota-axi", "--provider", PROVIDERS, "--json"],
+            capture_output=True, text=True, timeout=60,
+        )
+        return json.loads(proc.stdout)
+    except Exception:                                     # noqa: BLE001
+        return None
+
+
+def render(data, width):
+    """Return the panel as a list of lines, sized to the pane."""
+    lines = []
+    barw = max(8, min(24, width - 16))
+    now = datetime.now(timezone.utc)
+
+    lines.append(f"{BOLD}{CYAN}QUOTA{RESET}{DIM}  {datetime.now():%H:%M:%S}{RESET}")
+    lines.append("")
+
+    if data is None:
+        lines.append(f"{RED}quota-axi unavailable{RESET}")
+        return lines
+
+    for prov in data.get("providers", []):
+        name = prov.get("provider", "?")
+        label = prov.get("label", name)
+
+        if prov.get("state", {}).get("status") != "fresh":
+            lines.append(f"{BOLD}{label}{RESET}")
+            lines.append(f"  {RED}not connected{RESET}")
+            lines.append(f"  {DIM}{LOGIN_HINT.get(name, name + ' login')}{RESET}")
+            lines.append("")
+            continue
+
+        lines.append(f"{BOLD}{label}{RESET} {DIM}{prov.get('plan', '')}{RESET}")
+        for w in prov.get("windows", []):
+            pct = w.get("percentRemaining", 0)
+            filled = round(pct / 100 * barw)
+            bar = "█" * filled + "░" * (barw - filled)
+            lines.append(f"  {colour(pct)}{bar}{RESET} {pct:>3}%")
+
+            tag = w.get("label", w.get("id", "?"))
+            try:
+                reset = datetime.fromisoformat(w["resetsAt"].replace("Z", "+00:00"))
+                secs = max(0, (reset - now).total_seconds())
+                h, m = int(secs // 3600), int(secs % 3600 // 60)
+                left = f"{h}h {m}m" if h else f"{m}m"
+                lines.append(f"  {DIM}{tag} - resets in {left}{RESET}")
+            except (ValueError, KeyError):
+                lines.append(f"  {DIM}{tag}{RESET}")
+        lines.append("")
+
+    return lines
+
+
+def once():
+    width = shutil.get_terminal_size((40, 20)).columns
+    print("\n".join(render(fetch(), width)))
+
+
+def watch():
+    try:
+        while True:
+            data = fetch()
+            width = shutil.get_terminal_size((40, 20)).columns
+            # Clear and home, then repaint. Avoids the flicker of `clear`.
+            sys.stdout.write("\033[2J\033[H")
+            sys.stdout.write("\n".join(render(data, width)))
+            sys.stdout.write(f"\n{DIM}refreshing every 60s - ctrl-c to quit{RESET}\n")
+            sys.stdout.flush()
+            time.sleep(60)
+    except KeyboardInterrupt:
+        sys.stdout.write("\n")
+
+
+if __name__ == "__main__":
+    if os.environ.get("NO_COLOR"):
+        BOLD = DIM = RESET = GREEN = YELLOW = RED = CYAN = ""
+    watch() if WATCH else once()
