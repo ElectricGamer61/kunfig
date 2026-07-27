@@ -9,6 +9,21 @@ local config = wezterm.config_builder()
 
 config.default_domain = "WSL:Ubuntu"
 config.color_scheme = "rose-pine-moon"
+
+-- Load fonts straight from the per-user font folder rather than trusting the
+-- system to publish them. Fonts installed per-user (no admin) land in
+-- %LOCALAPPDATA%\Microsoft\Windows\Fonts and are registered under HKCU, but
+-- DirectWrite does not reliably expose them to every application, so WezTerm
+-- reports "Unable to load a font" on a fresh session even though the files and
+-- registry entries are both present. Pointing font_dirs at that folder makes
+-- WezTerm read the files itself and sidesteps system font registration.
+local localappdata = os.getenv("LOCALAPPDATA")
+-- font_dirs is searched before the system font list, and the system list is
+-- still consulted afterwards, so the fallback entries below keep working.
+if localappdata then
+  config.font_dirs = { localappdata .. "\\Microsoft\\Windows\\Fonts" }
+end
+
 config.font = wezterm.font_with_fallback({
   "Hack Nerd Font",
   "Symbols Nerd Font Mono",
