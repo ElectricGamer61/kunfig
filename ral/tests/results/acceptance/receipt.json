@@ -1,0 +1,86 @@
+{
+  "files_touched": [
+    "lib/application.js",
+    "lib/express.js",
+    "lib/request.js",
+    "lib/response.js",
+    "lib/utils.js",
+    "lib/view.js"
+  ],
+  "symbols": {},
+  "facts": [
+    "All middleware registration in this repo funnels through app.use/app.METHOD/app.all/app.route in lib/application.js, which delegate to the external `router` package's `this.router` instance rather than implementing dispatch locally.",
+    "All routing/dispatch, Layer, Router, and req.params logic is delegated to the external `router` npm package via the lazily-created `this.router` in lib/application.js (line ~69-80, used by app.handle at line 177); this repo's `lib/*` only wires up app-level surface methods (`app.use`, `app.route`, per-verb methods from `lib/utils.js`'s `methods` list, and `app.all`) plus `finalhandler`/`logerror` as the terminal error sink.",
+    "In this repo, all routing dispatch, Layer/Router logic, and req.params population live in the external `router` npm package (via `this.router` in lib/application.js); lib/* only exposes the app-level surface (app.use/METHOD/route/all from lib/utils.js's `methods` list) and terminal error handling via `finalhandler`.",
+    "This repo's `lib/*` implements only the Express app-level surface (app.use/METHOD/route/all, req.query, View, error sink via finalhandler); all routing dispatch, Layer/Router internals, and req.params population are delegated to the external `router` npm package via the lazily-created `this.router` instance in lib/application.js.",
+    "This repo's `lib/*` only implements the Express app surface (app.handle, app.use/METHOD/route, req.query, View) — actual route/path matching, Layer, and req.params population are delegated entirely to the external `router` npm package via `this.router` in `lib/application.js`.",
+    "`app.head` (and every other HTTP verb shortcut) is generated generically in lib/application.js's `methods.forEach` loop over `lib/utils.js`'s `methods` array, which is `http.METHODS.map(m => m.toLowerCase())` — since `http.METHODS` includes `'HEAD'`, `app.head` already exists with no dedicated code.",
+    "`req.query` is a lazy getter in lib/request.js that parses `parseurl(this).query` through the app's configured `query parser fn` setting.",
+    "lib/application.js requires: require('./utils') require('./view') require('debug') require('ejs') require('express') require('finalhandler') require('node:http') require('node:https') require('node:path') require('once') require('router') ",
+    "lib/express.js requires: require('./application') require('./request') require('./response') require('body-parser') require('merge-descriptors') require('node:events') require('router') require('serve-static') ",
+    "lib/request.js requires: require('accepts') require('fresh') require('node:http') require('node:net') require('parseurl') require('proxy-addr') require('range-parser') require('type-is') ",
+    "lib/response.js requires: require('./utils') require('content-disposition') require('cookie') require('cookie-signature') require('depd') require('encodeurl') require('escape-html') require('http-errors') require('mime-types') require('node:buffer') require('node:http') require('node:path') require('on-finished') require('send') require('statuses') require('vary') ",
+    "lib/utils.js requires: require('content-type') require('etag') require('mime-types') require('node:buffer') require('node:http') require('node:querystring') require('proxy-addr') require('qs') ",
+    "lib/view.js requires: require('debug') require('node:fs') require('node:path') "
+  ],
+  "bucket_vocab": {
+    "routing_internals": {
+      "topic": "rout(e|ing)|dispatch|\\blayer\\b",
+      "action": "where|which|find|locate|explain|walk me through|relate|relationship|fits|implement|handl|responsible|actually",
+      "rank": 0
+    },
+    "query_string_parsing": {
+      "topic": "query string|query.*pars|pars.*query",
+      "action": "where|find|locate",
+      "rank": 1
+    },
+    "req_params_parsing": {
+      "topic": "req\\.params|\\bparams\\b",
+      "action": "pars|where|find|locate",
+      "rank": 2
+    },
+    "error_propagation": {
+      "topic": "error",
+      "action": "propagat|handl|flow|where|how",
+      "rank": 3
+    },
+    "middleware": {
+      "topic": "middleware",
+      "action": "list|entry point|where|which|find",
+      "rank": 4
+    },
+    "new_http_method": {
+      "topic": "\\bmethod\\b|\\bverb\\b",
+      "action": "new|additional|support|recognize|define|configured|list of supported",
+      "rank": 5
+    },
+    "head_shortcut_diff": {
+      "topic": "\\bhead\\b",
+      "action": "shortcut|convenience|diff|patch|minimal change|least code|smallest",
+      "rank": 6
+    }
+  },
+  "buckets": {
+    "routing_internals": [
+      "This repo's `lib/*` only implements the Express app surface (app.handle, app.use/METHOD/route, req.query, View) — actual route/path matching, Layer, and req.params population are delegated entirely to the external `router` npm package via `this.router` in `lib/application.js`."
+    ],
+    "middleware": [
+      "All middleware registration in this repo funnels through app.use/app.METHOD/app.all/app.route in lib/application.js, which delegate to the external `router` package's `this.router` instance rather than implementing dispatch locally."
+    ],
+    "error_propagation": [
+      "All routing/dispatch, Layer, Router, and req.params logic is delegated to the external `router` npm package via the lazily-created `this.router` in lib/application.js (line ~69-80, used by app.handle at line 177); this repo's `lib/*` only wires up app-level surface methods (`app.use`, `app.route`, per-verb methods from `lib/utils.js`'s `methods` list, and `app.all`) plus `finalhandler`/`logerror` as the terminal error sink."
+    ],
+    "new_http_method": [
+      "This repo's `lib/*` implements only the Express app-level surface (app.use/METHOD/route/all, req.query, View, error sink via finalhandler); all routing dispatch, Layer/Router internals, and req.params population are delegated to the external `router` npm package via the lazily-created `this.router` instance in lib/application.js."
+    ],
+    "req_params_parsing": [
+      "In this repo, all routing dispatch, Layer/Router logic, and req.params population live in the external `router` npm package (via `this.router` in lib/application.js); lib/* only exposes the app-level surface (app.use/METHOD/route/all from lib/utils.js's `methods` list) and terminal error handling via `finalhandler`."
+    ],
+    "query_string_parsing": [
+      "`req.query` is a lazy getter in lib/request.js that parses `parseurl(this).query` through the app's configured `query parser fn` setting."
+    ],
+    "head_shortcut_diff": [
+      "`app.head` (and every other HTTP verb shortcut) is generated generically in lib/application.js's `methods.forEach` loop over `lib/utils.js`'s `methods` array, which is `http.METHODS.map(m => m.toLowerCase())` — since `http.METHODS` includes `'HEAD'`, `app.head` already exists with no dedicated code."
+    ]
+  }
+}

@@ -1,0 +1,11 @@
+Middleware entry points in this repo:
+
+- `app.use(fn)` — `lib/application.js:190`, mounts middleware/sub-apps onto `this.router` (via the external `router` package)
+- `app.<METHOD>(path, ...handlers)` (get, post, put, etc., via `methods.forEach`) — `lib/application.js:471`
+- `app.all(path, ...handlers)` — `lib/application.js:494`
+- `app.route(path)` — `lib/application.js:256`, returns a route builder that itself registers per-method middleware/handlers
+
+All of these ultimately delegate registration and dispatch to `this.router` from the external `router` package; `lib/application.js` is just the surface API wrapping it.
+
+FILES: lib/application.js
+FACT: All middleware registration in this repo funnels through app.use/app.METHOD/app.all/app.route in lib/application.js, which delegate to the external `router` package's `this.router` instance rather than implementing dispatch locally.

@@ -1,0 +1,4 @@
+Adding a new HTTP method requires no code change in this repo — Express derives its verb methods (`app.get`, `app.post`, etc.) from Node's `http.METHODS` list via the `methods` package, consumed inside the `router` dependency, not from a hardcoded list in lib/application.js or lib/express.js. To add a custom/non-standard method today, you'd extend it at the `router` package level (external dependency), since that's where Layer/Route method matching lives.
+
+FILES: lib/application.js, lib/express.js
+FACT: Express itself doesn't enumerate HTTP methods for routing — method dispatch (including which verbs are supported) is implemented in the external `router` package that lib/application.js and lib/express.js merely wire into.

@@ -1,0 +1,39 @@
+{
+  "bucket_vocab": {
+    "routing_internals": {
+      "topic": "rout(e|ing)|dispatch|\\blayer\\b",
+      "action": "where|which|find|locate|explain|walk me through|relate|relationship|fits|implement|handl|responsible|actually",
+      "rank": 0
+    },
+    "query_string_parsing": {
+      "topic": "query string|query.*pars|pars.*query",
+      "action": "where|find|locate",
+      "rank": 1
+    },
+    "req_params_parsing": {
+      "topic": "req\\.params|\\bparams\\b",
+      "action": "pars|where|find|locate",
+      "rank": 2
+    },
+    "error_propagation": {
+      "topic": "error",
+      "action": "propagat|handl|flow|where|how",
+      "rank": 3
+    },
+    "middleware": {
+      "topic": "middleware",
+      "action": "list|entry point|where|which|find",
+      "rank": 4
+    },
+    "new_http_method": {
+      "topic": "\\bmethod\\b|\\bverb\\b",
+      "action": "new|additional|support|recognize|define|configured|list of supported",
+      "rank": 5
+    },
+    "head_shortcut_diff": {
+      "topic": "\\bhead\\b",
+      "action": "shortcut|convenience|diff|patch|minimal change|least code|smallest",
+      "rank": 6
+    }
+  }
+}

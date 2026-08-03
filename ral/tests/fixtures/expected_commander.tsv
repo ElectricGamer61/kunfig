@@ -1,0 +1,36 @@
+argument_parsing	OK_HIT	Where is command-line argument parsing implemented in this repo?
+argument_parsing	MISS(unmatched)	Which module actually turns raw CLI input into parsed arguments here?
+argument_parsing	OK_HIT	Locate the code responsible for parsing arguments in this codebase.
+argument_defaults	OK_HIT	Where are default values applied to an argument that wasn't passed?
+argument_defaults	OK_HIT	How does this repo fall back to a default when a CLI argument is omitted?
+argument_defaults	OK_HIT	Find where argument default values get set here.
+option_validation	OK_HIT	List all the places custom option validation hooks are registered.
+option_validation	OK_HIT	Where does this repo let you plug in a validator for an option's value?
+option_validation	OK_HIT	How is conflicting-option validation implemented here?
+global_option_wiring	OK_HIT	Where would you add a new global flag applicable to all subcommands?
+global_option_wiring	OK_HIT	If I need an option available on every subcommand, where do I wire that in?
+global_option_wiring	OK_HIT	How do I register a flag that applies across all subcommands here?
+help_generation	OK_HIT	Find all the places subcommand help text is generated.
+help_generation	OK_HIT	Which file builds the CLI's help output?
+help_generation	OK_HIT	Where is the --help text actually rendered in this repo?
+command_composition	OK_HIT	Explain the relationship between Command and Option in this codebase.
+command_composition	OK_HIT	How do Command and Option classes relate to each other here?
+command_composition	OK_HIT	Walk me through how Option instances fit into a Command in this repo.
+error_propagation	OK_HIT	Trace how an error propagates when a required option is missing.
+error_propagation	OK_HIT	What's the error-handling flow when argument parsing fails here?
+error_propagation	OK_HIT	How does this repo report a validation error back to the caller?
+subcommand_alias_diff	OK_HIT	Propose the smallest diff to add case-insensitive matching for a subcommand alias.
+subcommand_alias_diff	OK_HIT	What's the minimal patch to make subcommand aliases case-insensitive here?
+subcommand_alias_diff	OK_HIT	Give me the smallest change to support case-insensitive subcommand aliases.
+unmatched	OK_REJECT	What does this repo's package.json license field say?
+unmatched	OK_REJECT	How many test files does this repo have?
+unmatched	OK_REJECT	Summarize the CONTRIBUTING guide for this repo.
+unmatched	OK_REJECT	Is this repo compatible with Node 18?
+unmatched	OK_REJECT	Does this repo ship TypeScript typings?
+unmatched	OK_REJECT	Explain how this repo's ESLint config is structured.
+unmatched	OK_REJECT	Does this repo use ESM or CommonJS?
+unmatched	OK_REJECT	List this repo's peerDependencies.
+unmatched	OK_REJECT	How is this repo's version number bumped for releases?
+unmatched	OK_REJECT	What does the changelog say about the most recent breaking change?
+unmatched	OK_REJECT	Where is the security policy documented in this repo?
+unmatched	OK_REJECT	Explain the licensing terms in the Readme_zh-CN file.

@@ -1,0 +1,9 @@
+task_n,arm,gate,bucket,cost_usd,total_tokens,cache_read,cache_write,turns,duration_ms
+1,ral-ir-gate,miss,routing_internals,0.24062969999999997,2383,243369,22003,6,34873
+2,ral-ir-gate,miss,middleware,0.0849348,577,70846,9179,2,8553
+3,ral-ir-gate,miss,error_propagation,0.15098129999999998,1923,111581,14789,5,21314
+4,ral-ir-gate,miss,new_http_method,0.15246959999999998,2093,111642,14609,5,25217
+5,ral-ir-gate,miss,req_params_parsing,0.0804528,1071,31006,9185,1,12008
+6,ral-ir-gate,hit,routing_internals,0,0,0,0,0,0
+7,ral-ir-gate,miss,query_string_parsing,0.31584989999999996,2990,334833,28453,10,36286
+8,ral-ir-gate,miss,head_shortcut_diff,0.1324344,851,112138,14350,3,12848

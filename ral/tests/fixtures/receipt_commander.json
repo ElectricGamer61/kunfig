@@ -1,0 +1,64 @@
+{
+  "_comment": "Trial 07 (tj/commander.js) fixture receipt. bucket_vocab is a verbatim port of state/trial07-second-repo/ir_extract_commander.sh; all eight buckets share that script's single ACTION family. Cached facts are fixtures - Trial 07 tested classification only, so their prose is never asserted on, they exist so every confident classification is also servable.",
+  "files_touched": [
+    "lib/command.js",
+    "lib/option.js",
+    "lib/argument.js",
+    "lib/help.js",
+    "lib/error.js"
+  ],
+  "symbols": {},
+  "facts": [],
+  "bucket_vocab": {
+    "argument_parsing": {
+      "topic": "\\bargument\\b|\\bparse\\b|parsing",
+      "action": "where|which|find|locate|explain|walk me through|relate|relationship|fits|implement|handl|responsible|actually|trace|propagat|flow|\\blist\\b|entry|give me|every place|how|what",
+      "rank": 0
+    },
+    "error_propagation": {
+      "topic": "\\berror\\b",
+      "action": "where|which|find|locate|explain|walk me through|relate|relationship|fits|implement|handl|responsible|actually|trace|propagat|flow|\\blist\\b|entry|give me|every place|how|what",
+      "rank": 1
+    },
+    "command_composition": {
+      "topic": "command.*option|option.*command|relationship",
+      "action": "where|which|find|locate|explain|walk me through|relate|relationship|fits|implement|handl|responsible|actually|trace|propagat|flow|\\blist\\b|entry|give me|every place|how|what",
+      "rank": 2
+    },
+    "option_validation": {
+      "topic": "option.*valid|valid.*option|argparser|arg parser|conflict",
+      "action": "where|which|find|locate|explain|walk me through|relate|relationship|fits|implement|handl|responsible|actually|trace|propagat|flow|\\blist\\b|entry|give me|every place|how|what",
+      "rank": 3
+    },
+    "help_generation": {
+      "topic": "help text|help output|\\bhelp\\b",
+      "action": "where|which|find|locate|explain|walk me through|relate|relationship|fits|implement|handl|responsible|actually|trace|propagat|flow|\\blist\\b|entry|give me|every place|how|what",
+      "rank": 4
+    },
+    "global_option_wiring": {
+      "topic": "global (flag|option)|all subcommands|applicable to all|every subcommand",
+      "action": "where|which|find|locate|explain|walk me through|relate|relationship|fits|implement|handl|responsible|actually|trace|propagat|flow|\\blist\\b|entry|give me|every place|how|what",
+      "rank": 5
+    },
+    "argument_defaults": {
+      "topic": "default value|default.*argument|argument.*default",
+      "action": "where|which|find|locate|explain|walk me through|relate|relationship|fits|implement|handl|responsible|actually|trace|propagat|flow|\\blist\\b|entry|give me|every place|how|what",
+      "rank": 6
+    },
+    "subcommand_alias_diff": {
+      "topic": "alias|subcommand",
+      "action": "diff|patch|smallest|minimal|case.insensitive",
+      "rank": 7
+    }
+  },
+  "buckets": {
+    "argument_parsing": ["(fixture) CLI argument parsing is driven by Command#parse/parseOptions in lib/command.js."],
+    "error_propagation": ["(fixture) Parse and validation failures raise CommanderError from lib/error.js and surface through Command#_displayError."],
+    "command_composition": ["(fixture) A Command owns its Option instances via Command#addOption in lib/command.js; Option itself is defined in lib/option.js."],
+    "option_validation": ["(fixture) Per-option validation runs through the option's argParser callback and Command#_conflictingOptions."],
+    "help_generation": ["(fixture) Help output is assembled by the Help class in lib/help.js, invoked from Command#outputHelp."],
+    "global_option_wiring": ["(fixture) Options applicable to every subcommand are registered with Command#addOption on the root command plus the inheritance path in Command#_getCommandAndAncestors."],
+    "argument_defaults": ["(fixture) Argument defaults are stored on Argument#defaultValue in lib/argument.js and applied during Command#parseOptions."],
+    "subcommand_alias_diff": ["(fixture) Subcommand alias matching happens in Command#_findCommand, comparing against Command#_aliases."]
+  }
+}

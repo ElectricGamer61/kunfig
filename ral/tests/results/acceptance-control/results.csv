@@ -1,0 +1,9 @@
+task_n,arm,gate,bucket,cost_usd,total_tokens,cache_read,cache_write,turns,duration_ms
+1,ral-indexed-control,miss,unmatched,0.2722563,3653,388031,16878,12,170277
+2,ral-indexed-control,miss,unmatched,0.1347237,1123,110309,14143,5,15385
+3,ral-indexed-control,miss,unmatched,0.167937,2946,111550,15059,7,154169
+4,ral-indexed-control,miss,unmatched,0.0670008,247,31006,9003,1,4792
+5,ral-indexed-control,miss,unmatched,0.0970356,1265,71082,9464,2,17202
+6,ral-indexed-control,miss,unmatched,0.0956247,1157,71159,9495,2,26794
+7,ral-indexed-control,miss,unmatched,0.1053945,1514,71255,10226,3,17945
+8,ral-indexed-control,miss,unmatched,0.133749,955,112080,14312,3,14578

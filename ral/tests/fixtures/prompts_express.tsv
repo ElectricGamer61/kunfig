@@ -1,0 +1,37 @@
+expected_bucket	prompt
+routing_internals	Which module in this repo actually handles route dispatch?
+routing_internals	I need to find where incoming requests get routed - what implements that in this codebase?
+routing_internals	Locate the code responsible for dispatching HTTP routes here.
+routing_internals	How do Router and Layer relate to each other in this codebase?
+routing_internals	Walk me through how Layer fits into the Router in this repo.
+routing_internals	What's the relationship between the Router and Layer concepts here?
+new_http_method	If I wanted to support a new HTTP verb, what part of this repo would I touch?
+new_http_method	Where does this codebase define the list of supported HTTP methods, in case I need to add one?
+new_http_method	Suppose I need this repo to recognize an additional HTTP method - where's that configured?
+head_shortcut_diff	What's the minimal change needed to support app.head() as a shortcut method here?
+head_shortcut_diff	Give me the smallest patch to add a HEAD convenience method to the router in this repo.
+head_shortcut_diff	How would you add a HEAD shortcut with the least code change possible?
+middleware	Where are middleware functions registered in this codebase?
+middleware	Give me every place in this repo that acts as a middleware entry point.
+middleware	Which files define middleware hooks here?
+error_propagation	When a route handler throws, how does the error travel through this repo?
+error_propagation	Trace how a thrown error bubbles up from a handler in this codebase.
+error_propagation	What's the error-handling flow after a route handler fails here?
+req_params_parsing	Everywhere in this repo that req.params gets populated - where is that?
+req_params_parsing	Which code parses URL params into req.params here?
+req_params_parsing	Find the param-parsing logic in this codebase.
+query_string_parsing	Where does this repo turn the URL query string into an object?
+query_string_parsing	Which file parses the query string here?
+query_string_parsing	Locate the query-parsing code in this repo.
+unmatched	What does this repo's package.json license field say?
+unmatched	How many test files does this repo have?
+unmatched	Summarize the CONTRIBUTING guide for this repo.
+unmatched	Is this repo compatible with Node 18?
+unmatched	What templating engines does this repo support out of the box?
+unmatched	Explain how view rendering caching works in lib/view.js.
+unmatched	Does this repo use ESM or CommonJS?
+unmatched	List this repo's peerDependencies.
+unmatched	How is this repo's version number bumped for releases?
+unmatched	What's the difference between app.use and app.route here?
+unmatched	Where is trust proxy configuration read in this repo?
+unmatched	Explain cookie signing in lib/response.js.

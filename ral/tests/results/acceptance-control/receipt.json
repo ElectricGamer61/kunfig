@@ -1,0 +1,30 @@
+{
+  "files_touched": [
+    "lib/application.js",
+    "lib/express.js",
+    "lib/request.js",
+    "lib/response.js",
+    "lib/utils.js",
+    "lib/view.js",
+    "package.json"
+  ],
+  "symbols": {},
+  "facts": [
+    "All middleware registration in Express happens through `app.use`/`app.METHOD` (lib/application.js) and the `express.json/urlencoded/static/Router` factories (lib/express.js), but actual middleware chain execution is implemented in the external `router` package, not in this repo.",
+    "Error propagation in Express is `next(err)` walking forward to error-handling middleware, terminating at `finalhandler` (wired in `app.handle`, lib/application.js:152-156) if unhandled.",
+    "Express itself doesn't enumerate HTTP methods for routing — method dispatch (including which verbs are supported) is implemented in the external `router` package that lib/application.js and lib/express.js merely wire into.",
+    "HTTP-method shortcut methods (app.get/post/head/etc.) are generated inside the external `router` package's verb list, not in expressjs/express's own lib/ files, so method-related feature requests must target the `router` dependency, not this repo.",
+    "This repo (expressjs/express) contains no route-matching/param-parsing/method-dispatch logic at all — everything routing-related is delegated to the external `router` npm package, which isn't even present in this checkout's node_modules.",
+    "This repo (expressjs/express) contains zero Router/Layer/Route/method-dispatch/param-parsing implementation — it's all delegated to the external `router` npm package, which isn't even present in this checkout's node_modules, so route-related feature requests can't be satisfied by editing files in this repo.",
+    "This repo (expressjs/express) delegates all routing/dispatch logic — Router, Layer, Route, param/method matching — to the external `router` npm package; `lib/application.js`'s `app.handle`/`app.router` only wire into it, they don't implement matching themselves.",
+    "`req.query` is computed on-demand in lib/request.js by running the raw querystring (from `parseurl`) through a parser function chosen by the app's `\"query parser\"` setting and compiled in `lib/utils.js:compileQueryParser` (default: Node's `querystring.parse`, i.e. \"simple\" mode, not the `qs` package).",
+    "lib/application.js requires: require('./utils') require('./view') require('debug') require('ejs') require('express') require('finalhandler') require('node:http') require('node:https') require('node:path') require('once') require('router') ",
+    "lib/express.js requires: require('./application') require('./request') require('./response') require('body-parser') require('merge-descriptors') require('node:events') require('router') require('serve-static') ",
+    "lib/request.js requires: require('accepts') require('fresh') require('node:http') require('node:net') require('parseurl') require('proxy-addr') require('range-parser') require('type-is') ",
+    "lib/response.js requires: require('./utils') require('content-disposition') require('cookie') require('cookie-signature') require('depd') require('encodeurl') require('escape-html') require('http-errors') require('mime-types') require('node:buffer') require('node:http') require('node:path') require('on-finished') require('send') require('statuses') require('vary') ",
+    "lib/utils.js requires: require('content-type') require('etag') require('mime-types') require('node:buffer') require('node:http') require('node:querystring') require('proxy-addr') require('qs') ",
+    "lib/view.js requires: require('debug') require('node:fs') require('node:path') "
+  ],
+  "bucket_vocab": {},
+  "buckets": {}
+}

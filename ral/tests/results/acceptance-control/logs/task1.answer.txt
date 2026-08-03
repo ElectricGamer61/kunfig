@@ -1,0 +1,34 @@
+Now I have everything needed to answer all eight questions.
+
+## Answers
+
+**1. Where is routing dispatch implemented?**
+Not in this repo. `lib/application.js` lazily creates a `Router` instance from the external `router` npm package (`^2.2.0`, declared in `package.json`) and stores it as `app.router` (`lib/application.js:69-80`). Dispatch happens in `app.handle` (`lib/application.js:152-177`), which calls `this.router.handle(req, res, done)`. The actual matching/dispatch logic (Layer, Route, path-to-regexp matching) lives inside the `router` package, not in `lib/`.
+
+**2. Middleware entry points**
+- `app.use()` — proxies to `router.use()`, defined in `lib/application.js:181-232` (also handles mounting sub-apps via `fn.handle`).
+- `app.VERB()` (get/post/etc.) — `lib/application.js:471-479`, delegates to `route[method]`.
+- `app.all()` — `lib/application.js:485-499`, applies middleware to every method.
+- `app.param()` — `lib/application.js:331`, proxies to `router.param()`.
+- `express()` factory in `lib/express.js:30-45` — the app itself is exported as a middleware-capable function; `app.handle` (called at `lib/express.js:38`) is the entry point when an app is mounted as middleware in another app/server.
+
+**3. Error propagation from a route handler**
+A handler calls `next(err)`; the `router` package's dispatch loop finds the next error-handling middleware (arity-4 function). If nothing in the app's router chain handles it, dispatch bottoms out in `app.handle`'s `done` callback (`lib/application.js:152-177`), which defaults to `finalhandler(req, res, {...})` — this is what ultimately writes the 500 response and logs the error if no `callback` was supplied and no app-level error middleware caught it.
+
+**4. Adding a new HTTP method to the router**
+Not done in this repo's code — `exports.methods` in `lib/utils.js:15,29` is derived directly from Node's `require('node:http').METHODS`, lowercased. `app.VERB()` generation in `lib/application.js:471` iterates that list automatically. So adding a method means it must first appear in Node's `http.METHODS`; this repo has no hardcoded method list to edit for a *generic* new method.
+
+**5. Where `req.params` is parsed**
+Nowhere in this repo. `lib/request.js` only reads/uses `req.params` (e.g., in `req.param()` helper) — it never assigns/parses it. Parameter parsing (matching path segments, populating `req.params`) is done by the external `router` package's Layer/Route matching, which sets `req.params` before invoking handlers.
+
+**6. Router/Layer relationship**
+Both `Router` and `Route` are external, from the `router` package — re-exported at `lib/express.js:70-71` (`exports.Route = Router.Route; exports.Router = Router;`). Conceptually (per the `router` package's design, not this repo's code): a `Router` holds an ordered stack of `Layer`s; each `Layer` wraps either a middleware function or a `Route`; a `Route` itself holds per-method handler stacks, each entry also a `Layer`. Dispatch walks the `Router`'s layer stack, and layers matching a `Route` further dispatch into that route's method-specific layers. None of this logic is implemented in this repo — it's consumed as a dependency.
+
+**7. Where are query strings parsed?**
+Not in `lib/`. `lib/utils.js` requires `qs` and `node:querystring` (lines 20-21) but I found no local parsing code — `app.set('query parser', ...)` config (referenced elsewhere) and actual parsing happen via those two dependencies, invoked through `req.query` (defined as a lazy getter in `lib/request.js`, using `parseurl` + the configured query parser). The repo wires the choice of parser but doesn't implement the parsing algorithm itself.
+
+**8. Smallest diff for a HEAD shortcut method**
+Since HTTP method exposure is entirely driven by `exports.methods` (from Node's `http.METHODS`) in `lib/utils.js:15,29` and `app.VERB()` generation in `lib/application.js:471-479`, `app.head()` already exists automatically — HEAD is one of Node's `http.METHODS`. If the intent is instead "make `app.get()` also register a HEAD route" (Express's classic convenience), that logic lives in the external `router`/`methods` packages, not here — so the smallest diff in *this* repo would be none; it'd need to land in the `router` dependency.
+
+FILES: lib/application.js, lib/express.js, lib/request.js, lib/utils.js, package.json
+FACT: This repo (expressjs/express) delegates all routing/dispatch logic — Router, Layer, Route, param/method matching — to the external `router` npm package; `lib/application.js`'s `app.handle`/`app.router` only wire into it, they don't implement matching themselves.

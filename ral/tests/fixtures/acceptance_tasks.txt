@@ -1,0 +1,8 @@
+Where is routing dispatch implemented in this repo?
+List all middleware entry points in this repo.
+How does error handling propagate from a route handler in this repo?
+Where would you add a new HTTP method to this repo's router?
+Find all places req.params is parsed in this repo.
+Explain the Router/Layer relationship in this repo.
+Where are query strings parsed in this repo?
+Propose the smallest diff to add a HEAD shortcut method to this repo's router.

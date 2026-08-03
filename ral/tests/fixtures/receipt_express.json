@@ -1,0 +1,73 @@
+{
+  "_comment": "Trial 06 (expressjs/express) fixture receipt. bucket_vocab is a verbatim port of state/trial05-ir/ir_extract_v2.sh's keyword families and specificity ranks; buckets carries one cached fact each so every confident classification is also servable, which is what lets the deterministic suite separate a low-confidence miss from an empty-bucket miss. Facts marked (fixture) are stand-ins for buckets Trial 06 never recorded a canonical fact for; their prose is never asserted on.",
+  "files_touched": [
+    "lib/application.js",
+    "lib/express.js",
+    "lib/request.js",
+    "lib/response.js",
+    "lib/utils.js",
+    "lib/view.js"
+  ],
+  "symbols": {},
+  "facts": [],
+  "bucket_vocab": {
+    "routing_internals": {
+      "topic": "rout(e|ing)|dispatch|\\blayer\\b",
+      "action": "where|which|find|locate|explain|walk me through|relate|relationship|fits|implement|handl|responsible|actually",
+      "rank": 0
+    },
+    "query_string_parsing": {
+      "topic": "query string|query.*pars|pars.*query",
+      "action": "where|find|locate",
+      "rank": 1
+    },
+    "req_params_parsing": {
+      "topic": "req\\.params|\\bparams\\b",
+      "action": "pars|where|find|locate",
+      "rank": 2
+    },
+    "error_propagation": {
+      "topic": "error",
+      "action": "propagat|handl|flow|where|how",
+      "rank": 3
+    },
+    "middleware": {
+      "topic": "middleware",
+      "action": "list|entry point|where|which|find",
+      "rank": 4
+    },
+    "new_http_method": {
+      "topic": "\\bmethod\\b|\\bverb\\b",
+      "action": "new|additional|support|recognize|define|configured|list of supported",
+      "rank": 5
+    },
+    "head_shortcut_diff": {
+      "topic": "\\bhead\\b",
+      "action": "shortcut|convenience|diff|patch|minimal change|least code|smallest",
+      "rank": 6
+    }
+  },
+  "buckets": {
+    "routing_internals": [
+      "Express's actual routing/dispatch (Router, Layer, req.params parsing) lives in the external `router` npm dependency, not in this repo's `lib/` - `lib/application.js`'s `app.handle`/`app.use`/`app.route`/`app.param` are thin proxies onto a lazily-constructed `Router` instance from that package."
+    ],
+    "new_http_method": [
+      "This repo's `lib/` contains no HTTP-method list, route matcher, or params/query parser of its own - verb handling (`app.METHOD`) comes from the external `methods` package and actual dispatch/params/query parsing comes from the external `router` package, so method-list or routing changes belong in those dependencies, not in `lib/`."
+    ],
+    "head_shortcut_diff": [
+      "`app.METHOD` shortcuts (including `app.head`) in this repo are generated automatically from `node:http`'s `METHODS` list in `lib/utils.js`, so no code change is needed here to support a new HEAD-like verb that Node already recognizes; only genuinely new/non-Node methods or route-level (Router/Layer) matching would require changes, and the latter lives in the external `router` package."
+    ],
+    "middleware": [
+      "All of Express's middleware registration surfaces (`app.use`, `app.METHOD`, `app.param`, `app.route`, and the built-in `express.json/raw/text/urlencoded/static`) are declared in `lib/express.js` and `lib/application.js` but are either re-exports of `body-parser`/`serve-static` or thin proxies onto the external `router` package, which owns actual dispatch."
+    ],
+    "error_propagation": [
+      "(fixture) Errors thrown by a route handler are passed along the external `router` package's layer chain and end at `finalhandler`, which `lib/application.js` installs as the default error responder."
+    ],
+    "req_params_parsing": [
+      "(fixture) req.params is populated by the external `router` package's Layer matching, not by anything in this repo's `lib/`."
+    ],
+    "query_string_parsing": [
+      "req.query is lazily computed in lib/request.js by calling the app's compiled `'query parser fn'` (built by `compileQueryParser` in lib/utils.js from the `'query parser'` setting, default `'simple'` using Node's querystring, or `'extended'` using the `qs` package) against `parseurl(req).query`."
+    ]
+  }
+}

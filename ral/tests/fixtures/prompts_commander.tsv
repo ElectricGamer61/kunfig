@@ -1,0 +1,37 @@
+expected_bucket	prompt
+argument_parsing	Where is command-line argument parsing implemented in this repo?
+argument_parsing	Which module actually turns raw CLI input into parsed arguments here?
+argument_parsing	Locate the code responsible for parsing arguments in this codebase.
+argument_defaults	Where are default values applied to an argument that wasn't passed?
+argument_defaults	How does this repo fall back to a default when a CLI argument is omitted?
+argument_defaults	Find where argument default values get set here.
+option_validation	List all the places custom option validation hooks are registered.
+option_validation	Where does this repo let you plug in a validator for an option's value?
+option_validation	How is conflicting-option validation implemented here?
+global_option_wiring	Where would you add a new global flag applicable to all subcommands?
+global_option_wiring	If I need an option available on every subcommand, where do I wire that in?
+global_option_wiring	How do I register a flag that applies across all subcommands here?
+help_generation	Find all the places subcommand help text is generated.
+help_generation	Which file builds the CLI's help output?
+help_generation	Where is the --help text actually rendered in this repo?
+command_composition	Explain the relationship between Command and Option in this codebase.
+command_composition	How do Command and Option classes relate to each other here?
+command_composition	Walk me through how Option instances fit into a Command in this repo.
+error_propagation	Trace how an error propagates when a required option is missing.
+error_propagation	What's the error-handling flow when argument parsing fails here?
+error_propagation	How does this repo report a validation error back to the caller?
+subcommand_alias_diff	Propose the smallest diff to add case-insensitive matching for a subcommand alias.
+subcommand_alias_diff	What's the minimal patch to make subcommand aliases case-insensitive here?
+subcommand_alias_diff	Give me the smallest change to support case-insensitive subcommand aliases.
+unmatched	What does this repo's package.json license field say?
+unmatched	How many test files does this repo have?
+unmatched	Summarize the CONTRIBUTING guide for this repo.
+unmatched	Is this repo compatible with Node 18?
+unmatched	Does this repo ship TypeScript typings?
+unmatched	Explain how this repo's ESLint config is structured.
+unmatched	Does this repo use ESM or CommonJS?
+unmatched	List this repo's peerDependencies.
+unmatched	How is this repo's version number bumped for releases?
+unmatched	What does the changelog say about the most recent breaking change?
+unmatched	Where is the security policy documented in this repo?
+unmatched	Explain the licensing terms in the Readme_zh-CN file.
