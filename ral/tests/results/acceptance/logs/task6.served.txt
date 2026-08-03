@@ -1,1 +1,0 @@
-This repo's `lib/*` only implements the Express app surface (app.handle, app.use/METHOD/route, req.query, View) — actual route/path matching, Layer, and req.params population are delegated entirely to the external `router` npm package via `this.router` in `lib/application.js`.
