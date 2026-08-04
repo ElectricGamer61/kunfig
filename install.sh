@@ -178,17 +178,23 @@ done
 
 log "FirstMate"
 if [ -d "$FM/.git" ]; then
-  if [ -z "$(git -C "$FM" status --porcelain)" ]; then
-    git -C "$FM" pull --ff-only || warn "Could not fast-forward FirstMate."
-  else
-    warn "FirstMate has local changes; leaving it alone."
-  fi
+  echo "    already at $FM"
 else
   git clone https://github.com/kunchenguid/firstmate.git "$FM"
 fi
 mkdir -p "$FM/config"
 printf 'herdr\n' > "$FM/config/backend"
 printf 'pi\n'    > "$FM/config/crew-harness"
+
+log "FirstMate jcode harness"
+# This repo has no write access to kunchenguid/firstmate, so the verified jcode
+# adapter ships here as a patch series and is replayed onto the fresh clone.
+# apply-overlay.sh owns the update too: it fast-forwards FirstMate's main and
+# rebuilds the overlay branch on top, which is why there is no `git pull` above.
+# It refuses to touch a dirty checkout or a branch it does not own, and a
+# conflict leaves FirstMate on plain main rather than half-patched.
+bash "$DOTFILES/firstmate/apply-overlay.sh" "$FM" \
+  || warn "jcode is not installed as a FirstMate harness. FirstMate itself is fine; see $DOTFILES/firstmate/README.md."
 
 # ---------------------------------------------------------------------------
 backup() {

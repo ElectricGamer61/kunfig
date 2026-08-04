@@ -1,0 +1,419 @@
+{
+  "$comment": [
+    "Declarative FirstMate harness adapter registry.",
+    "",
+    "One row per verified harness, holding every fact that FirstMate's",
+    "hand-written adapters currently duplicate across bin/fm-spawn.sh,",
+    "bin/fm-busy-lib.sh, bin/fm-harness.sh, bin/fm-session-lock-lib.sh,",
+    "bin/fm-bootstrap.sh, bin/fm-composer-lib.sh, and bin/backends/tmux.sh.",
+    "",
+    "Adding a harness means adding a row here. fm-harness-registry.sh renders the",
+    "shared fragments those scripts embed, and conformance.test.sh fails loudly",
+    "when a row is missing a field one of those consumers requires, so an",
+    "incomplete adapter is caught at authoring time instead of at runtime.",
+    "",
+    "Every fact is transcribed from FirstMate's own verified adapters and the",
+    "harness-adapters skill. Do not add a row for a harness nobody has verified:",
+    "'status' is not a wish, it is a record.",
+    "",
+    "Field semantics live in SCHEMA.md next to this file."
+  ],
+  "schema_version": 1,
+  "harnesses": [
+    {
+      "name": "jcode",
+      "status": "verified",
+      "verified": { "date": "2026-08-02", "version": "0.64.2" },
+      "binary": "jcode",
+      "version_check": { "command": "jcode --version", "expect_re": "[0-9]+\\.[0-9]+\\.[0-9]+" },
+      "model_discovery": "jcode model list",
+      "detection": {
+        "env_markers": [],
+        "hook_env_marker": "JCODE_HOOK_EVENT",
+        "ancestry_comm": ["jcode", "jcode-*"],
+        "notes": "No session-level marker. The hook marker is checked ahead of every other harness's marker, because a foreign marker retained in a multiplexer environment otherwise wins detection inside a jcode hook."
+      },
+      "session_lock": { "ancestry_re_fragment": "jcode", "innermost_match": true },
+      "busy": {
+        "source": "jcode-hook",
+        "kind": "hook",
+        "busy_events": ["turn_start"],
+        "idle_events": ["turn_end", "session_end"],
+        "notes": "Global per-user lifecycle hooks, gated on a per-task worktree token that must resolve through FirstMate's private registry."
+      },
+      "tmux_liveness": { "comm_globs": ["*jcode*"] },
+      "composer_idle_re": "^[0-9]+(>|›|…)([[:space:]]+.)?$",
+      "spawn": {
+        "launch_template": "XDG_RUNTIME_DIR=__JCODERUNTIME__ JCODE_SWARM_ENABLED=0 JCODE_PREVENT_SLEEP_WHILE_STREAMING=0 jcode --provider claude --no-update --disabled-tools swarm,selfdev,initiative,discover_tools,gmail,ScheduleWakeup __MODELFLAG__",
+        "brief_delivery": "pointer-after-ready",
+        "autonomy_flag": null,
+        "ready_gate": "Escape dismisses the 'How would you like to begin?' start-choice screen; ready once a bare '<n>>' composer row renders.",
+        "delivery_confirm": "Read the brief at",
+        "notes": "A private XDG_RUNTIME_DIR is load-bearing, not hygiene: jcode is client/server and the shared server, not the client command line, resolves the tool manifest, so --disabled-tools is silently ignored without it."
+      },
+      "launch_axes": {
+        "model_flag": "--model %s",
+        "effort_flag": null,
+        "effort_values": []
+      },
+      "lifecycle": {
+        "exit_command": "/quit",
+        "interrupt": "single Escape",
+        "skill_invocation": "/<skill>",
+        "resume": "jcode --resume <session_id>"
+      },
+      "primary": {
+        "supported": true,
+        "session_start": "bin/fm-sessionstart-nudge-jcode.sh on session_start, injecting with `jcode transcript --mode send`",
+        "turnend_guard": "bin/fm-turnend-guard-jcode.sh on turn_end, bounded follow-up only; a jcode turn end cannot be blocked",
+        "supervision": "foreground checkpoint (bin/fm-watch-checkpoint.sh), codex-shaped"
+      }
+    },
+    {
+      "name": "claude",
+      "status": "verified",
+      "verified": { "date": "2026-07-28", "version": "2.1.220" },
+      "binary": "claude",
+      "version_check": { "command": "claude --version", "expect_re": "[0-9]+\\.[0-9]+\\.[0-9]+" },
+      "model_discovery": "interactive /model picker",
+      "detection": {
+        "env_markers": [{ "name": "CLAUDECODE", "value": "1" }],
+        "hook_env_marker": null,
+        "ancestry_comm": ["*claude*"],
+        "notes": "Session ancestry may nest, so the session lock takes the OUTERMOST claude pid rather than the innermost."
+      },
+      "session_lock": { "ancestry_re_fragment": "claude", "innermost_match": false },
+      "busy": {
+        "source": "claude-hook",
+        "kind": "hook",
+        "busy_events": ["UserPromptSubmit"],
+        "idle_events": ["Stop", "StopFailure", "SessionEnd"],
+        "notes": "No hook fires for a manual interrupt, so a firstmate-initiated interrupt records the clear itself."
+      },
+      "tmux_liveness": { "comm_globs": ["*claude*"] },
+      "composer_idle_re": null,
+      "spawn": {
+        "launch_template": "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false claude --dangerously-skip-permissions __MODELFLAG____EFFORTFLAG__\"$(__OPINPUT__ encode launch-brief < __BRIEF__)\"",
+        "brief_delivery": "positional",
+        "autonomy_flag": "--dangerously-skip-permissions",
+        "ready_gate": null,
+        "delivery_confirm": null,
+        "notes": "A trust or bypass-permissions dialog can appear on first launch in a fresh worktree; peek the pane within ~20s."
+      },
+      "launch_axes": {
+        "model_flag": "--model %s",
+        "effort_flag": "--effort %s",
+        "effort_values": ["low", "medium", "high", "xhigh", "max"]
+      },
+      "lifecycle": {
+        "exit_command": "/exit",
+        "interrupt": "single Escape",
+        "skill_invocation": "/<skill>",
+        "resume": "claude --continue"
+      },
+      "primary": {
+        "supported": true,
+        "session_start": "native SessionStart stdout injection via .claude/settings.json",
+        "turnend_guard": "blocking Stop hook, bin/fm-turnend-guard.sh --claude, exit 2 plus stderr",
+        "supervision": "Stop-owned auto-arm (bin/fm-claude-stop-autoarm.sh) around bin/fm-watch-arm.sh"
+      }
+    },
+    {
+      "name": "codex",
+      "status": "verified",
+      "verified": { "date": "2026-07-08", "version": "0.142.1" },
+      "binary": "codex",
+      "version_check": { "command": "codex --version", "expect_re": "[0-9]+\\.[0-9]+\\.[0-9]+" },
+      "model_discovery": "interactive /model picker",
+      "detection": {
+        "env_markers": [],
+        "hook_env_marker": null,
+        "ancestry_comm": ["*codex*"],
+        "notes": "Markerless, so ancestry is the only signal; a foreign marker retained in a multiplexer environment is a precedence hazard."
+      },
+      "session_lock": { "ancestry_re_fragment": "codex", "innermost_match": true },
+      "busy": {
+        "source": "unknown",
+        "kind": "unknown",
+        "busy_events": [],
+        "idle_events": [],
+        "notes": "No semantic source is live-verified: the app-server turn lifecycle is unreachable for a pane worker and project lifecycle hooks did not fire for a firstmate-launched worker. Gated by fm_busy_codex_semantic_source."
+      },
+      "tmux_liveness": { "comm_globs": ["*codex*"] },
+      "composer_idle_re": null,
+      "spawn": {
+        "launch_template": "codex __MODELFLAG____EFFORTFLAG__--dangerously-bypass-approvals-and-sandbox -c \"notify=[\\\"bash\\\",\\\"-c\\\",\\\"touch __TURNEND__\\\"]\" \"$(__OPINPUT__ encode launch-brief < __BRIEF__)\"",
+        "brief_delivery": "positional",
+        "autonomy_flag": "--dangerously-bypass-approvals-and-sandbox",
+        "ready_gate": null,
+        "delivery_confirm": null,
+        "notes": "Directory trust dialog on first run per repo root; accept with Enter. The dollar-skill popup needs a longer settle before the first Enter."
+      },
+      "launch_axes": {
+        "model_flag": "--model %s",
+        "effort_flag": "-c model_reasoning_effort=\"%s\"",
+        "effort_values": ["low", "medium", "high", "xhigh"]
+      },
+      "lifecycle": {
+        "exit_command": "/quit",
+        "interrupt": "single Escape",
+        "skill_invocation": "$<skill>",
+        "resume": "codex resume <session-id>"
+      },
+      "primary": {
+        "supported": true,
+        "session_start": "native .codex/hooks.json with source=startup; wrapper stdout reaches model context",
+        "turnend_guard": "blocking Stop hook piping the payload to bin/fm-turnend-guard.sh",
+        "supervision": "foreground checkpoint (bin/fm-watch-checkpoint.sh); Codex cannot reason while a foreground tool call runs"
+      }
+    },
+    {
+      "name": "opencode",
+      "status": "verified",
+      "verified": { "date": "2026-07-20", "version": "1.18.4" },
+      "binary": "opencode",
+      "version_check": { "command": "opencode --version", "expect_re": "[0-9]+\\.[0-9]+\\.[0-9]+" },
+      "model_discovery": "opencode models [provider]",
+      "detection": {
+        "env_markers": [],
+        "hook_env_marker": null,
+        "ancestry_comm": ["*opencode*"],
+        "notes": "Markerless; ancestry only."
+      },
+      "session_lock": { "ancestry_re_fragment": "opencode", "innermost_match": true },
+      "busy": {
+        "source": "opencode-plugin",
+        "kind": "plugin",
+        "busy_events": ["session.status=busy", "session.status=retry"],
+        "idle_events": ["session.status=idle"],
+        "notes": "Latched to the worker's own session by the FirstMate-owned plugin."
+      },
+      "tmux_liveness": { "comm_globs": ["*opencode*"] },
+      "composer_idle_re": null,
+      "spawn": {
+        "launch_template": "OPENCODE_CONFIG_CONTENT='{\"permission\":{\"*\":\"allow\"}}' opencode __MODELFLAG__--prompt \"$(__OPINPUT__ encode launch-brief < __BRIEF__)\"",
+        "brief_delivery": "positional",
+        "autonomy_flag": "OPENCODE_CONFIG_CONTENT permission allow",
+        "ready_gate": null,
+        "delivery_confirm": null,
+        "notes": "No trust dialog. OpenCode can self-upgrade and exit mid-task; relaunch with --continue, then send the next instruction via fm-send because --prompt does not auto-submit alongside --continue."
+      },
+      "launch_axes": {
+        "model_flag": "--model %s",
+        "effort_flag": null,
+        "effort_values": []
+      },
+      "lifecycle": {
+        "exit_command": "/exit",
+        "interrupt": "double Escape",
+        "skill_invocation": "natural language",
+        "resume": "opencode --continue"
+      },
+      "primary": {
+        "supported": true,
+        "session_start": "session.created plus client.session.promptAsync; opencode run stays fail-open headless",
+        "turnend_guard": "passive session.idle plus one bounded follow-up via client.session.promptAsync",
+        "supervision": ".opencode/plugins/fm-primary-watch-arm.js"
+      }
+    },
+    {
+      "name": "pi",
+      "status": "verified",
+      "verified": { "date": "2026-07-27", "version": "0.82.0" },
+      "binary": "pi",
+      "version_check": { "command": "pi --version", "expect_re": "[0-9]+\\.[0-9]+\\.[0-9]+" },
+      "model_discovery": "pi --list-models [search]",
+      "detection": {
+        "env_markers": [{ "name": "PI_CODING_AGENT", "value": "true" }],
+        "hook_env_marker": null,
+        "ancestry_comm": ["pi", "pi-launcher", "Pi"],
+        "notes": "Unmarked shared launcher ancestry stays `pi`; only FM_PI_HARNESS=pi-signed selects the signed identity."
+      },
+      "session_lock": { "ancestry_re_fragment": "^pi$", "innermost_match": true },
+      "busy": {
+        "source": "pi-ext",
+        "kind": "extension",
+        "busy_events": ["agent_start"],
+        "idle_events": ["agent_settled"],
+        "notes": "agent_settled is confirmed by ctx.isIdle(), which covers retries, compaction, tool loops, and queued continuations."
+      },
+      "tmux_liveness": { "comm_globs": ["pi", "pi-launcher", "Pi"] },
+      "composer_idle_re": null,
+      "spawn": {
+        "launch_template": "pi __MODELFLAG____EFFORTFLAG__-e __PIEXT__ \"$(__OPINPUT__ encode launch-brief < __BRIEF__)\"",
+        "brief_delivery": "positional",
+        "autonomy_flag": null,
+        "ready_gate": null,
+        "delivery_confirm": null,
+        "notes": "Pi has no permission system, so crewmates are always autonomous. Keep the brief as ONE positional argument; multiple become separate queued messages."
+      },
+      "launch_axes": {
+        "model_flag": "--model %s",
+        "effort_flag": "--thinking %s",
+        "effort_values": ["low", "medium", "high", "xhigh", "max"]
+      },
+      "lifecycle": {
+        "exit_command": "/quit",
+        "interrupt": "single Escape",
+        "skill_invocation": "natural language",
+        "resume": "pi --continue"
+      },
+      "primary": {
+        "supported": true,
+        "session_start": "native session_start via the tracked primary extension, injecting with pi.sendMessage",
+        "turnend_guard": ".pi/extensions/fm-primary-turnend-guard.ts, passive plus one bounded follow-up",
+        "supervision": ".pi/extensions/fm-primary-pi-watch.ts"
+      }
+    },
+    {
+      "name": "pi-signed",
+      "status": "verified",
+      "verified": { "date": "2026-07-27", "version": "0.82.0" },
+      "binary": "pi-signed",
+      "version_check": { "command": "pi-signed --version", "expect_re": "[0-9]+\\.[0-9]+\\.[0-9]+" },
+      "model_discovery": "pi-signed --list-models [search]",
+      "detection": {
+        "env_markers": [
+          { "name": "PI_CODING_AGENT", "value": "true" },
+          { "name": "FM_PI_HARNESS", "value": "pi-signed" }
+        ],
+        "hook_env_marker": null,
+        "ancestry_comm": ["pi-signed"],
+        "notes": "The exact launch-boundary marker FM_PI_HARNESS=pi-signed alongside PI_CODING_AGENT=true is the ONLY thing that selects this identity; ancestry alone cannot, because plain `pi` execs the same signed launcher."
+      },
+      "session_lock": { "ancestry_re_fragment": "^pi-signed$", "innermost_match": true },
+      "busy": {
+        "source": "pi-ext",
+        "kind": "extension",
+        "busy_events": ["agent_start"],
+        "idle_events": ["agent_settled"],
+        "notes": "Identical to pi."
+      },
+      "tmux_liveness": { "comm_globs": ["pi-signed", "pi-launcher"] },
+      "composer_idle_re": null,
+      "spawn": {
+        "launch_template": "pi-signed __MODELFLAG____EFFORTFLAG__-e __PIEXT__ \"$(__OPINPUT__ encode launch-brief < __BRIEF__)\"",
+        "brief_delivery": "positional",
+        "autonomy_flag": null,
+        "ready_gate": null,
+        "delivery_confirm": null,
+        "notes": "Launches that exact executable name from PATH and REFUSES rather than falling back to pi when the wrapper is unavailable."
+      },
+      "launch_axes": {
+        "model_flag": "--model %s",
+        "effort_flag": "--thinking %s",
+        "effort_values": ["low", "medium", "high", "xhigh", "max"]
+      },
+      "lifecycle": {
+        "exit_command": "/quit",
+        "interrupt": "single Escape",
+        "skill_invocation": "natural language",
+        "resume": "pi-signed --continue"
+      },
+      "primary": {
+        "supported": true,
+        "session_start": "native session_start via the tracked primary extension, injecting with pi.sendMessage",
+        "turnend_guard": ".pi/extensions/fm-primary-turnend-guard.ts, passive plus one bounded follow-up",
+        "supervision": ".pi/extensions/fm-primary-pi-watch.ts"
+      }
+    },
+    {
+      "name": "grok",
+      "status": "verified",
+      "verified": { "date": "2026-07-28", "version": "0.2.112" },
+      "binary": "grok",
+      "version_check": { "command": "grok --version", "expect_re": "[0-9]+\\.[0-9]+\\.[0-9]+" },
+      "model_discovery": "grok models",
+      "detection": {
+        "env_markers": [{ "name": "GROK_AGENT", "value": "1" }],
+        "hook_env_marker": null,
+        "ancestry_comm": ["*grok*"],
+        "notes": "Grok does NOT set CLAUDECODE despite Claude compatibility, so GROK_AGENT is unambiguous."
+      },
+      "session_lock": { "ancestry_re_fragment": "grok", "innermost_match": true },
+      "busy": {
+        "source": "grok-regex",
+        "kind": "rendered-tail",
+        "busy_events": ["Ctrl+c:cancel in the keybind bar"],
+        "idle_events": ["keybind bar without Ctrl+c:cancel"],
+        "notes": "The one remaining rendered-tail fallback, isolated to grok until its structured lifecycle is live-verified. ASCII is matched rather than the braille spinner to avoid locale fragility."
+      },
+      "tmux_liveness": { "comm_globs": ["*grok*"] },
+      "composer_idle_re": null,
+      "spawn": {
+        "launch_template": "grok --always-approve __MODELFLAG____EFFORTFLAG__\"$(__OPINPUT__ encode launch-brief < __BRIEF__)\"",
+        "brief_delivery": "positional",
+        "autonomy_flag": "--always-approve",
+        "ready_gate": null,
+        "delivery_confirm": null,
+        "notes": "The project picker appears only for a non-project launch directory; fm-spawn launches inside a git worktree root, so it never appears."
+      },
+      "launch_axes": {
+        "model_flag": "--model %s",
+        "effort_flag": "--reasoning-effort %s",
+        "effort_values": ["low", "medium", "high"]
+      },
+      "lifecycle": {
+        "exit_command": "/exit",
+        "interrupt": "single Ctrl+C",
+        "skill_invocation": "/<skill>",
+        "resume": "grok --resume <session-id>"
+      },
+      "primary": {
+        "supported": true,
+        "session_start": "project SessionStart fires with source=new but stdout does NOT reach model context; the tracked hook stays fail-open",
+        "turnend_guard": "bin/fm-turnend-guard-grok.sh; native blocking on 0.2.112, bounded `grok --resume` on pre-native builds",
+        "supervision": "tracked background-notify cycles around bin/fm-watch-arm.sh"
+      }
+    },
+    {
+      "name": "kimi",
+      "status": "verified",
+      "verified": { "date": "2026-07-25", "version": "0.29.1" },
+      "binary": "kimi",
+      "version_check": { "command": "kimi --version", "expect_re": "[0-9]+\\.[0-9]+\\.[0-9]+" },
+      "model_discovery": "kimi provider list --json",
+      "detection": {
+        "env_markers": [],
+        "hook_env_marker": null,
+        "ancestry_comm": ["kimi"],
+        "notes": "Markerless; ancestry only."
+      },
+      "session_lock": { "ancestry_re_fragment": "kimi", "innermost_match": true },
+      "busy": {
+        "source": "kimi-wire kimi-hook",
+        "kind": "hook",
+        "busy_events": ["wire turn open"],
+        "idle_events": ["Stop hook"],
+        "notes": "Gated by fm_busy_kimi_verified; the Stop hook is global and guarded by a per-task worktree token."
+      },
+      "tmux_liveness": { "comm_globs": ["*kimi*"] },
+      "composer_idle_re": null,
+      "spawn": {
+        "launch_template": "__KIMIBIN__ __MODELFLAG__--auto",
+        "brief_delivery": "pointer-after-ready",
+        "autonomy_flag": "--auto",
+        "ready_gate": "poll the pane for kimi's verified ready signal before sending the pointer",
+        "delivery_confirm": "Read the brief at",
+        "notes": "Launches from the absolute path resolved from PATH, falling back to $HOME/.kimi-code/bin/kimi. Kimi can silently drop a message sent before readiness even though the send returns success."
+      },
+      "launch_axes": {
+        "model_flag": "--model %s",
+        "effort_flag": null,
+        "effort_values": []
+      },
+      "lifecycle": {
+        "exit_command": "/quit",
+        "interrupt": "single Escape",
+        "skill_invocation": "/<skill>",
+        "resume": "relaunch with the brief"
+      },
+      "primary": {
+        "supported": false,
+        "session_start": null,
+        "turnend_guard": null,
+        "supervision": null
+      }
+    }
+  ]
+}

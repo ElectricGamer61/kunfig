@@ -26,6 +26,11 @@ WezTerm  (opens straight into Linux, rose-pine, Hack Nerd Font)
             └── AXI tools
 ```
 
+FirstMate is cloned from upstream, then patched: `firstmate/` adds **jcode** as a
+verified harness, for crewmates and for FirstMate itself. See
+[`firstmate/README.md`](firstmate/README.md) for how that lands on every install
+and what to do when upstream moves under it.
+
 Plus the shell Kun actually works in: **zsh** with autosuggestions and syntax
 highlighting, a **starship** prompt, **Neovim** with his rose-pine config, and
 `rg` `fd` `fzf` `jq` `lazygit`.
@@ -153,6 +158,8 @@ change is live. No rebuild step.
 | `home/AGENTS.md` | agent policy for Claude, Codex, **and** opencode at once |
 | `home/.zshrc` | your shell (copy, not symlink - re-run `install.sh`) |
 | `windows/.wezterm.lua` | terminal (copy - re-run `install.ps1`) |
+| `firstmate/patches/` | the jcode harness FirstMate gets (re-run `firstmate/apply-overlay.sh`) |
+| `firstmate/harness-registry/registry.json` | the harness adapter facts, and what the conformance suite checks |
 
 ---
 

@@ -27,6 +27,15 @@ is called.
 |---|---|---|
 | FirstMate | `kunchenguid/firstmate` | `~/kun-agent-workspace` |
 
+FirstMate is the one clone this repo modifies after fetching it.
+`firstmate/apply-overlay.sh` rebuilds a `kunfig/jcode-harness` branch from
+`origin/main` and replays `firstmate/patches/` onto it, adding jcode as a
+verified harness. Upstream is never written to; the branch is local. A series
+that no longer applies leaves FirstMate on plain `main` and says so, rather than
+half-patching it. `firstmate/README.md` owns the full contract and the refresh
+procedure; `firstmate/patches/BASE` records the upstream commit it was last
+verified against.
+
 ## npm, installed globally
 
 Installed with `--ignore-scripts`. If a package needs its postinstall to produce

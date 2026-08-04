@@ -1,0 +1,7 @@
+# The upstream kunchenguid/firstmate commit this series was last rebased onto
+# and verified against. apply-overlay.sh replays onto whatever origin/main is at
+# install time, so this is provenance, not a pin: it tells you how far the
+# series has drifted when a conflict shows up.
+commit a83be60cfb3ac4cea560597ff2fe0e4c9b8cc0e6
+subject feat: route remote commands through an Aqua job worker (#1660)
+rebased 2026-08-04

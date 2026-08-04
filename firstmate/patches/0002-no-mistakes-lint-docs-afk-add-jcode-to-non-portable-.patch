@@ -1,0 +1,23 @@
+From 0f6d729f0efff31452f85632923abbdfdb6d2155 Mon Sep 17 00:00:00 2001
+From: dennis <dennisrises@gmail.com>
+Date: Sat, 1 Aug 2026 20:47:02 -0400
+Subject: [PATCH 2/4] no-mistakes(lint): docs(afk): add jcode to non-portable
+ harness enumeration list
+
+---
+ .agents/skills/afk/SKILL.md | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/.agents/skills/afk/SKILL.md b/.agents/skills/afk/SKILL.md
+index aba6e3f..07b0269 100644
+--- a/.agents/skills/afk/SKILL.md
++++ b/.agents/skills/afk/SKILL.md
+@@ -84,7 +84,7 @@ The daemon constructs every current injection as the `away-supervisor` kind owne
+ The bare `FM_INJECT_MARK` form remains accepted for legacy daemon escalations during rollout.
+ U+2063 has no normal keyboard keystroke and survives terminal transport as UTF-8 text.
+ This is how firstmate tells a daemon escalation apart from a real message in the same pane.
+-The operational prefix travels with the message text; it does not rely on harness-level typed-vs-injected detection, which is not portable across claude, codex, opencode, pi, pi-signed, grok, and kimi.
++The operational prefix travels with the message text; it does not rely on harness-level typed-vs-injected detection, which is not portable across claude, codex, opencode, pi, pi-signed, grok, kimi, and jcode.
+ 
+ ## Busy-guard and composer guard
+ 
