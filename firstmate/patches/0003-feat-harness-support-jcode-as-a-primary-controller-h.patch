@@ -1,0 +1,996 @@
+From f53067981d5b2d77490eca352e2e164aa1cbe78e Mon Sep 17 00:00:00 2001
+From: dennis <dennisrises@gmail.com>
+Date: Sun, 2 Aug 2026 02:52:33 -0400
+Subject: [PATCH 3/4] feat(harness): support jcode as a primary controller
+ harness
+
+jcode was a verified crewmate adapter only. Firstmate rendered the
+unknown-harness fallback for a jcode primary, so a jcode main session had
+no supervision protocol, no session-start delivery, and no turn-end
+backstop.
+
+jcode runs every lifecycle hook except pre_tool as a detached observer:
+hook stdout never reaches model context and a turn end cannot be blocked.
+Both primary integrations therefore inject with `jcode transcript --mode
+send`, the way the OpenCode and Pi adapters use their SDK callbacks.
+One installed dispatcher registers both events, because jcode's per-user
+config holds exactly one command per event.
+
+Supervision is the codex-shaped foreground checkpoint. jcode holds a
+foreground tool call well past the 180-second checkpoint, while its `bg`
+tool is not a verified model wake and must not carry supervision.
+
+Two defects found while verifying, both fixed here:
+
+- jcode sets no session environment marker, so a foreign marker retained
+  in a multiplexer environment won detection and a jcode primary was told
+  to repair supervision with a "Claude Code background task". A jcode
+  hook process is now detected by JCODE_HOOK_EVENT ahead of the Layer 1
+  markers, which is unambiguous because jcode sets it only in hooks it
+  spawns itself.
+- jcode's bash safety check refuses a command it cannot statically
+  resolve, and refused the checkpoint the moment it carried a
+  `${VAR:-default}` expansion and a pipe. No jcode permission, profile,
+  or environment setting can answer that refusal without a human key
+  press: the config schema has no command allowlist, `[safety]` is
+  notification settings, and `jcode permissions` serves ambient mode.
+  The checkpoint length is now rendered into a literal command and the
+  protocol forbids wrapping it.
+
+The residual limitation is recorded rather than papered over: a jcode
+primary launched from inside another harness still resolves to that
+harness at session start, so the main session must be launched from a
+clean terminal.
+
+docs/verification/jcode-harness.md carries the live evidence, including
+the delegation hardening that keeps the primary from self-spawning
+outside firstmate tracking.
+---
+ .agents/skills/harness-adapters/SKILL.md |  19 +-
+ bin/fm-harness.sh                        |  11 +-
+ bin/fm-jcode-lifecycle-hook.sh           |  28 ++-
+ bin/fm-sessionstart-nudge-jcode.sh       |  68 +++++
+ bin/fm-supervision-instructions.sh       |  10 +-
+ bin/fm-test-run.sh                       |   3 +-
+ bin/fm-turnend-guard-jcode.sh            |  97 +++++++
+ docs/documentation-audiences.json        |   4 +
+ docs/sessionstart-nudge.md               |   5 +
+ docs/supervision-protocols/jcode.md      |  21 ++
+ docs/turnend-guard.md                    |  10 +-
+ docs/verification/jcode-harness.md       | 128 ++++++++++
+ tests/fm-jcode-primary.test.sh           | 306 +++++++++++++++++++++++
+ 13 files changed, 701 insertions(+), 9 deletions(-)
+ create mode 100755 bin/fm-sessionstart-nudge-jcode.sh
+ create mode 100755 bin/fm-turnend-guard-jcode.sh
+ create mode 100644 docs/supervision-protocols/jcode.md
+ create mode 100755 tests/fm-jcode-primary.test.sh
+
+diff --git a/.agents/skills/harness-adapters/SKILL.md b/.agents/skills/harness-adapters/SKILL.md
+index b604fd0..0dc8d87 100644
+--- a/.agents/skills/harness-adapters/SKILL.md
++++ b/.agents/skills/harness-adapters/SKILL.md
+@@ -421,7 +421,7 @@ jcode admits one server per runtime directory, so `--socket` alone is refused wi
+ | Trust dialog | None. A clean launch opens a start-choice screen instead, whose highlighted option starts a recent-project review, so Enter is never safe there; Escape dismisses it straight into a fresh composer. |
+ | Autonomy | No approval flag is needed once the worker has its own server; bounded local commands run without a permission prompt. |
+ | Composer | Bare row rendering the turn counter plus a glyph: `<n>>` when idle, `<n>…` while that turn is in flight, with a status glyph right-aligned on the same row. |
+-| Environment marker | None; detection relies on process ancestry command name `jcode`. |
++| Environment marker | None for a session; detection relies on process ancestry command name `jcode`. A hook process is the exception: jcode sets `JCODE_HOOK_EVENT` only in hooks it spawns itself, and `bin/fm-harness.sh` reads it ahead of every other marker. |
+ | Effort | No launch flag exists, so requested effort is recorded in task metadata and omitted from launch. |
+ | Memory | Per-project files under a user-global store (`$JCODE_HOME/memory/projects/<hash>.json`), keyed by working directory. Two tasks that reuse one pooled worktree path therefore share memory; nothing is scoped per task. |
+ 
+@@ -437,3 +437,20 @@ Because jcode's composer row is neither blank nor a bare prompt glyph, no adapte
+ jcode reads hook configuration per event, so an install takes effect on an already-running server with no restart.
+ Each jcode crew worktree receives a gitignored `.fm-jcode-lifecycle` token pointer, and the hook reports state only when `JCODE_HOOK_CWD`, that pointer, and the registry record all agree.
+ The registry record carries the armed busy incarnation; an EMPTY incarnation makes the hook exit silently, so an unarmed jcode task reports no state at all while every file still looks present.
++
++### jcode as the PRIMARY harness (VERIFIED 2026-08-02, jcode 0.64.2)
++
++jcode is a supported primary. `docs/supervision-protocols/jcode.md` is the emitted operating block and `docs/verification/jcode-harness.md` holds the evidence.
++
++Every jcode lifecycle hook except `pre_tool` is a detached observer whose stdout never reaches model context, so a jcode turn end can never be blocked and no hook can hand the model text directly.
++Both primary integrations therefore inject with `jcode transcript --mode send`: `bin/fm-sessionstart-nudge-jcode.sh` on `session_start` with `JCODE_HOOK_SOURCE=create`, and `bin/fm-turnend-guard-jcode.sh` on `turn_end`.
++One installed dispatcher registers both, because jcode's per-user config holds exactly one command per event and a second registration would silently replace the first.
++
++Supervision is the codex-shaped foreground checkpoint, not a background arm.
++jcode holds a foreground tool call well past the 180-second checkpoint, while its `bg` tool is not a verified model wake and must never carry watcher supervision.
++
++Two launch settings are required for a main session, beyond the delegation removals above:
++`JCODE_SWARM_ENABLED=0` with the same `--disabled-tools` list keeps the primary from self-spawning outside firstmate tracking, and `JCODE_PREVENT_SLEEP_WHILE_STREAMING=false` keeps a polkit prompt from overwriting live TUI rows.
++
++Launch the main jcode session from a clean terminal.
++jcode sets no session-level environment marker, so a foreign harness's marker inherited from the launching environment wins detection and renders that harness's protocol; confirm with `bin/fm-harness.sh`, which must print `jcode`.
+diff --git a/bin/fm-harness.sh b/bin/fm-harness.sh
+index e9dd0a7..0341971 100755
+--- a/bin/fm-harness.sh
++++ b/bin/fm-harness.sh
+@@ -18,7 +18,8 @@
+ # harness only, no model/effort. Only the first non-empty, non-comment line is parsed.
+ # Model/effort come ONLY from this file - config/crew-harness stays a bare adapter
+ # name and is never parsed for a model.
+-# Detection layers: verified environment markers first, then process ancestry.
++# Detection layers: the jcode hook marker first, then verified environment
++# markers, then process ancestry.
+ # Record each newly verified env marker here.
+ set -u
+ 
+@@ -28,6 +29,14 @@ FM_HOME="${FM_HOME:-${FM_ROOT_OVERRIDE:-$FM_ROOT}}"
+ CONFIG="${FM_CONFIG_OVERRIDE:-$FM_HOME/config}"
+ 
+ detect_own() {
++  # Layer 0: a jcode lifecycle-hook process is unambiguously jcode. jcode sets
++  # JCODE_HOOK_EVENT only in the hooks it spawns itself, and those hooks are
++  # detached, so ancestry no longer names jcode by the time they run. This must
++  # precede the Layer 1 markers: jcode is markerless there, so a foreign marker
++  # retained in a terminal multiplexer's stored environment would otherwise
++  # render another harness's supervision repair instruction into a jcode
++  # session. That was observed, not theorised (docs/verification/jcode-harness.md).
++  [ -n "${JCODE_HOOK_EVENT:-}" ] && { echo jcode; return; }
+   # Layer 1: environment markers for verified harnesses.
+   # Keep marker detection before ancestry detection as an explicit precedence rule.
+   # Only claude, pi, and grok set verified markers of their own; codex, opencode,
+diff --git a/bin/fm-jcode-lifecycle-hook.sh b/bin/fm-jcode-lifecycle-hook.sh
+index b72a25a..a3534fc 100755
+--- a/bin/fm-jcode-lifecycle-hook.sh
++++ b/bin/fm-jcode-lifecycle-hook.sh
+@@ -1,5 +1,11 @@
+ #!/usr/bin/env bash
+-# Install or remove Firstmate's guarded jcode crew turn-lifecycle hook.
++# Install or remove Firstmate's guarded jcode turn-lifecycle hook.
++#
++# jcode's hook configuration is per-user and allows exactly one command per
++# event, so this one installed dispatcher serves both jcode roles: crew busy
++# state, and the primary turn-end guard delegated to
++# bin/fm-turnend-guard-jcode.sh. Each path gates itself independently, so a home
++# that uses only one role never activates the other.
+ #
+ # This command is the sole owner of the text-level edit to
+ # $HOME/.jcode/config.toml. It validates the existing TOML but never
+@@ -12,13 +18,18 @@
+ # jcode reads hook configuration per event, so an install takes effect on the
+ # already-running jcode server with no restart and no dropped sessions.
+ #
+-# The installed hook always exits 0 and stays silent. It reads the session
++# The installed hook always exits 0 and stays silent. On turn_end it first
++# delegates to the primary turn-end guard adapter anchored at the session
++# working directory, which is inert outside a genuine primary home. It reads the session
+ # working directory from JCODE_HOOK_CWD, checks for a .fm-jcode-lifecycle
+ # pointer before registry work, and reports lifecycle state only when the
+ # pointer names a Firstmate-created token in $HOME/.jcode/fm-turn-lifecycle.d/.
+ # turn_start reports busy; turn_end and session_end report idle and touch the
+ # task's turn-end wake marker.
+ #
++# session_start carries no crew role: it exists only to deliver the primary
++# session-start nudge through bin/fm-sessionstart-nudge-jcode.sh.
++#
+ # Usage:
+ #   fm-jcode-lifecycle-hook.sh install
+ #   fm-jcode-lifecycle-hook.sh remove
+@@ -27,7 +38,7 @@ set -u
+ case "${1:-}" in
+   install|remove) ACTION=$1 ;;
+   -h|--help)
+-    sed -n '2,26{s/^# \{0,1\}//;p;}' "$0"
++    sed -n '2,35{s/^# \{0,1\}//;p;}' "$0"
+     exit 0
+     ;;
+   *)
+@@ -80,9 +91,17 @@ HOOK_BYTES = b'''#!/usr/bin/env bash
+ set +e
+ exec >/dev/null 2>&1
+ event=${JCODE_HOOK_EVENT:-}
+-case "$event" in turn_start|turn_end|session_end) : ;; *) exit 0 ;; esac
++case "$event" in turn_start|turn_end|session_start|session_end) : ;; *) exit 0 ;; esac
+ workspace=${JCODE_HOOK_CWD:-}
+ case "$workspace" in /*) : ;; *) exit 0 ;; esac
++if [ "$event" = turn_end ] && [ -x "$workspace/bin/fm-turnend-guard-jcode.sh" ]; then
++  "$workspace/bin/fm-turnend-guard-jcode.sh"
++fi
++if [ "$event" = session_start ]; then
++  [ -x "$workspace/bin/fm-sessionstart-nudge-jcode.sh" ] \
++    && "$workspace/bin/fm-sessionstart-nudge-jcode.sh"
++  exit 0
++fi
+ pointer="$workspace/.fm-jcode-lifecycle"
+ [ -f "$pointer" ] || exit 0
+ first=
+@@ -189,6 +208,7 @@ def block() -> bytes:
+             BEGIN,
+             b"turn_start = " + command,
+             b"turn_end = " + command,
++            b"session_start = " + command,
+             b"session_end = " + command,
+             END,
+             b"",
+diff --git a/bin/fm-sessionstart-nudge-jcode.sh b/bin/fm-sessionstart-nudge-jcode.sh
+new file mode 100755
+index 0000000..2b9d9ed
+--- /dev/null
++++ b/bin/fm-sessionstart-nudge-jcode.sh
+@@ -0,0 +1,68 @@
++#!/usr/bin/env bash
++# jcode session_start adapter for the firstmate native session-start nudge.
++#
++# jcode lifecycle hooks are detached observers whose stdout never reaches model
++# context, so this adapter delivers the shared wrapper's nudge the same way the
++# OpenCode plugin does: as one injected message, here through
++# `jcode transcript --mode send` (docs/sessionstart-nudge.md).
++#
++# Only JCODE_HOOK_SOURCE=create is eligible. A detached hook has no jcode
++# ancestry, so the wrapper's live-lock-in-ancestry silence cannot see this
++# session's own lock owner; restricting to session creation, plus the
++# per-session-id latch below, is what keeps an attach or resume from re-nudging
++# a session that already ran session start.
++#
++# Every path exits 0. Delivery is retried briefly because the hook fires as the
++# session becomes active, which can precede a composer able to accept input.
++set -u
++
++[ "${JCODE_HOOK_EVENT:-}" = session_start ] || exit 0
++[ "${JCODE_HOOK_SOURCE:-}" = create ] || exit 0
++
++ROOT=${JCODE_HOOK_CWD:-}
++case "$ROOT" in
++  /*) ROOT=${ROOT%/} ;;
++  *) exit 0 ;;
++esac
++[ -x "$ROOT/bin/fm-sessionstart-nudge.sh" ] || exit 0
++
++SESSION=${JCODE_HOOK_SESSION_ID:-}
++case "$SESSION" in
++  ''|*[!A-Za-z0-9._-]*) exit 0 ;;
++esac
++
++STATE=${FM_STATE_OVERRIDE:-${FM_HOME:-$ROOT}/state}
++[ -d "$STATE" ] || exit 0
++LATCH="$STATE/.jcode-sessionstart-nudged"
++
++# One nudge per session id, ever. The record is small and bounded by trimming to
++# the most recent entries.
++if [ -f "$LATCH" ] && grep -qxF "$SESSION" "$LATCH" 2>/dev/null; then
++  exit 0
++fi
++
++NUDGE=$("$ROOT/bin/fm-sessionstart-nudge.sh" 2>/dev/null) || exit 0
++[ -n "$NUDGE" ] || exit 0
++
++command -v jcode >/dev/null 2>&1 || exit 0
++
++printf '%s\n' "$SESSION" >> "$LATCH" 2>/dev/null || exit 0
++if [ "$(wc -l < "$LATCH" 2>/dev/null || echo 0)" -gt 200 ]; then
++  TRIMMED="$LATCH.trim.$$"
++  if tail -n 100 "$LATCH" > "$TRIMMED" 2>/dev/null; then
++    mv -f "$TRIMMED" "$LATCH" 2>/dev/null || rm -f "$TRIMMED" 2>/dev/null || :
++  else
++    rm -f "$TRIMMED" 2>/dev/null || :
++  fi
++fi
++
++attempt=0
++while [ "$attempt" -lt 5 ]; do
++  if printf '%s\n' "$NUDGE" \
++    | jcode transcript --quiet --no-update --mode send -S "$SESSION" >/dev/null 2>&1; then
++    exit 0
++  fi
++  attempt=$((attempt + 1))
++  sleep 2
++done
++exit 0
+diff --git a/bin/fm-supervision-instructions.sh b/bin/fm-supervision-instructions.sh
+index 5906649..58918b5 100755
+--- a/bin/fm-supervision-instructions.sh
++++ b/bin/fm-supervision-instructions.sh
+@@ -81,13 +81,14 @@ if [ -z "$HARNESS" ]; then
+ fi
+ 
+ case "$HARNESS" in
+-  claude|codex|opencode|pi|grok) SNIPPET="$DOC_DIR/$HARNESS.md" ;;
++  claude|codex|opencode|pi|grok|jcode) SNIPPET="$DOC_DIR/$HARNESS.md" ;;
+   pi-signed) SNIPPET="$DOC_DIR/pi.md" ;;
+   *) HARNESS=unknown; SNIPPET="$DOC_DIR/unknown.md" ;;
+ esac
+ [ -f "$SNIPPET" ] || SNIPPET="$DOC_DIR/unknown.md"
+ 
+ checkpoint_seconds=${FM_CODEX_WATCH_CHECKPOINT:-180}
++jcode_checkpoint_seconds=${FM_JCODE_WATCH_CHECKPOINT:-180}
+ pi_ext="$FM_ROOT/.pi/extensions/fm-primary-pi-watch.ts"
+ pi_turnend_ext="$FM_ROOT/.pi/extensions/fm-primary-turnend-guard.ts"
+ x_mode_env="$CONFIG/x-mode.env"
+@@ -111,6 +112,7 @@ render_snippet() {
+     line=${line//__FM_PI_TURNEND_EXT__/$pi_turnend_ext}
+     line=${line//__FM_X_MODE_ENV_SH__/$x_mode_env_sh}
+     line=${line//__FM_X_MODE_ENV__/$x_mode_env}
++    line=${line//__FM_JCODE_CHECKPOINT__/$jcode_checkpoint_seconds}
+     printf '%s\n' "$line"
+   done < "$SNIPPET"
+ }
+@@ -146,6 +148,9 @@ repair_line() {
+     opencode)
+       printf '%s%s\n' "$prefix" 'repair missing watcher supervision by letting the OpenCode TUI plugin arm after idle; use bin/fm-watch-arm.sh only as a manual recovery probe if the plugin reports failure.'
+       ;;
++    jcode)
++      printf '%s%s%s%s\n' "$prefix" 'repair missing watcher supervision with a foreground checkpoint: bin/fm-watch-checkpoint.sh --seconds ' "$jcode_checkpoint_seconds" '.'
++      ;;
+     grok)
+       printf '%s%s\n' "$prefix" 'repair missing watcher supervision with bin/fm-watch-arm.sh as its own Grok tracked background task, never shell &.'
+       ;;
+@@ -169,6 +174,9 @@ ordinary_wake_line() {
+     opencode)
+       printf '%s\n' '- Ordinary wake: the OpenCode TUI plugin already owns watcher continuity; do not arm manually.'
+       ;;
++    jcode)
++      printf '%s\n' '- Ordinary wake: take the next foreground bin/fm-watch-checkpoint.sh checkpoint as directed below.'
++      ;;
+     grok)
+       printf '%s\n' '- Ordinary wake: re-arm exactly one bin/fm-watch-arm.sh Grok tracked background task as directed below.'
+       ;;
+diff --git a/bin/fm-test-run.sh b/bin/fm-test-run.sh
+index 8a2bf17..43d3838 100755
+--- a/bin/fm-test-run.sh
++++ b/bin/fm-test-run.sh
+@@ -138,7 +138,8 @@ family_for_basename() {
+     fm-composer-ghost.test.sh|fm-composer-lib.test.sh|\
+     fm-crew-state.test.sh|fm-decision-hold-lifecycle.test.sh|\
+     fm-documentation-audiences.test.sh|fm-ensure-agents-md.test.sh|fm-grok-harness.test.sh|\
+-    fm-jcode-harness.test.sh|fm-kimi-harness.test.sh|fm-herdr-lab.test.sh|fm-lint.test.sh|\
++    fm-jcode-harness.test.sh|fm-jcode-primary.test.sh|\
++    fm-kimi-harness.test.sh|fm-herdr-lab.test.sh|fm-lint.test.sh|\
+     fm-operational-input.test.sh|fm-pi-primary-types.test.sh|\
+     fm-send-popup-settle.test.sh|fm-send-settle.test.sh|\
+     fm-subagent-pretool-check.test.sh|\
+diff --git a/bin/fm-turnend-guard-jcode.sh b/bin/fm-turnend-guard-jcode.sh
+new file mode 100755
+index 0000000..c374aa4
+--- /dev/null
++++ b/bin/fm-turnend-guard-jcode.sh
+@@ -0,0 +1,97 @@
++#!/usr/bin/env bash
++# jcode turn_end adapter for the firstmate PRIMARY turn-end guard.
++#
++# jcode runs every lifecycle hook except pre_tool as a detached, fire-and-forget
++# observer, so a jcode turn end can never be blocked the way claude and codex
++# block one. This adapter therefore behaves like the other passive adapters
++# (docs/turnend-guard.md): it evaluates the shared predicate and, when the
++# primary is about to end a turn blind, delivers exactly one bounded follow-up
++# back into the same live session with `jcode transcript --mode send`.
++#
++# Scope comes from the shared guard itself, which exempts crewmate and scout
++# linked worktrees, so this adapter stays inert for crew sessions.
++# The anchor is JCODE_HOOK_CWD, which jcode documents as both the session
++# working directory and the hook's own working directory; for a primary that is
++# the firstmate home, including a secondmate's own home.
++#
++# The one-follow-up latch lives in the effective state directory and is keyed by
++# session id. A healthy predicate clears it, so a later blind turn nags again
++# rather than staying silent forever. Every path exits 0: an observer hook must
++# never disturb the captain's session.
++set -u
++
++[ "${JCODE_HOOK_EVENT:-}" = turn_end ] || exit 0
++
++ROOT=${JCODE_HOOK_CWD:-}
++case "$ROOT" in
++  /*) ROOT=${ROOT%/} ;;
++  *) exit 0 ;;
++esac
++[ -x "$ROOT/bin/fm-turnend-guard.sh" ] || exit 0
++[ -x "$ROOT/bin/fm-operational-input.sh" ] || exit 0
++
++SESSION=${JCODE_HOOK_SESSION_ID:-}
++case "$SESSION" in
++  ''|*[!A-Za-z0-9._-]*) exit 0 ;;
++esac
++
++STATE=${FM_STATE_OVERRIDE:-${FM_HOME:-$ROOT}/state}
++[ -d "$STATE" ] || exit 0
++LATCH="$STATE/.jcode-turnend-latch"
++
++LATCH_TTL=${FM_JCODE_TURNEND_LATCH_TTL:-900}
++case "$LATCH_TTL" in
++  ''|*[!0-9]*|0) LATCH_TTL=900 ;;
++esac
++
++# The shared predicate owns the loop guard for harnesses that can block twice.
++# jcode never can, so it always presents a first-stop payload and relies on the
++# session-keyed latch below for its own one-follow-up bound.
++RC=0
++GUARD_ERR=$(printf '{"stop_hook_active":false}' \
++  | "$ROOT/bin/fm-turnend-guard.sh" 2>&1 >/dev/null) || RC=$?
++
++if [ "$RC" -ne 2 ]; then
++  # Healthy, or a fail-open outcome the guard already decided. Either way this
++  # episode is over, so the next genuine blind turn gets its own follow-up.
++  rm -f -- "$LATCH" 2>/dev/null || :
++  exit 0
++fi
++
++now=$(date +%s 2>/dev/null) || exit 0
++case "$now" in
++  ''|*[!0-9]*) exit 0 ;;
++esac
++
++if [ -f "$LATCH" ]; then
++  latched_session=''
++  latched_at=''
++  while IFS= read -r line || [ -n "$line" ]; do
++    case "$line" in
++      session=*) latched_session=${line#session=} ;;
++      at=*) latched_at=${line#at=} ;;
++    esac
++  done < "$LATCH" 2>/dev/null
++  case "$latched_at" in
++    ''|*[!0-9]*) latched_at=0 ;;
++  esac
++  if [ "$latched_session" = "$SESSION" ] && [ "$((now - latched_at))" -lt "$LATCH_TTL" ]; then
++    exit 0
++  fi
++fi
++
++command -v jcode >/dev/null 2>&1 || exit 0
++
++# Latch before delivering: a delivery that races another turn end must not
++# produce a second follow-up.
++printf 'session=%s\nat=%s\n' "$SESSION" "$now" > "$LATCH" 2>/dev/null || exit 0
++
++BODY=$GUARD_ERR
++[ -n "$BODY" ] || BODY="Supervision is required and no healthy watcher cycle was found."
++MESSAGE=$(printf '%s\n' "$BODY" \
++  | "$ROOT/bin/fm-operational-input.sh" encode turn-end-guard 2>/dev/null) || exit 0
++[ -n "$MESSAGE" ] || exit 0
++
++printf '%s\n' "$MESSAGE" \
++  | jcode transcript --quiet --no-update --mode send -S "$SESSION" >/dev/null 2>&1 || :
++exit 0
+diff --git a/docs/documentation-audiences.json b/docs/documentation-audiences.json
+index b49c77c..3739ae1 100644
+--- a/docs/documentation-audiences.json
++++ b/docs/documentation-audiences.json
+@@ -296,6 +296,10 @@
+       "path": "docs/supervision-protocols/grok.md",
+       "audience": "agent-runtime"
+     },
++    {
++      "path": "docs/supervision-protocols/jcode.md",
++      "audience": "agent-runtime"
++    },
+     {
+       "path": "docs/supervision-protocols/opencode.md",
+       "audience": "agent-runtime"
+diff --git a/docs/sessionstart-nudge.md b/docs/sessionstart-nudge.md
+index c39c814..73f5096 100644
+--- a/docs/sessionstart-nudge.md
++++ b/docs/sessionstart-nudge.md
+@@ -25,6 +25,10 @@ Every path exits 0, including malformed state and adapter errors, because a Clau
+ | OpenCode | `.opencode/plugins/fm-primary-sessionstart-nudge.js` listens for `session.created`, runs once per session id, and calls `client.session.promptAsync` only when the wrapper prints a nudge. | Interactive TUI delivery is supported; headless `opencode run` is intentionally fail-open because the process can exit before the queued turn. |
+ | Pi / pi-signed | `.pi/extensions/fm-primary-turnend-guard.ts` handles `session_start` reasons `startup`, `new`, and `resume`, then injects the wrapper output with `pi.sendMessage`. | The custom message reaches model context without racing an initial positional prompt. |
+ | Grok | `.grok/hooks/fm-primary-sessionstart-nudge.json` registers a project `SessionStart` hook and invokes the wrapper through inline-defaulted `${GROK_WORKSPACE_ROOT:-}`. | The project hook runs when the checkout is trusted, but Grok currently discards hook stdout from model context, so this path is intentionally fail-open. |
++| jcode | The installed dispatcher owned by `bin/fm-jcode-lifecycle-hook.sh` registers `session_start` and delegates to `bin/fm-sessionstart-nudge-jcode.sh`, which injects the wrapper output with `jcode transcript --mode send`. | Delivery is supported for interactive sessions. jcode hooks are detached, so their stdout never reaches model context and the adapter must inject instead. |
++
++The jcode nudge runs only for `JCODE_HOOK_SOURCE=create` and latches on session id in `state/.jcode-sessionstart-nudged`.
++A detached jcode hook has no jcode ancestry, so the wrapper's live-lock-in-ancestry silence cannot recognise the session's own lock owner; restricting to session creation is what keeps an attach or resume from re-running session start.
+ 
+ The OpenCode nudge runs only on `session.created`.
+ The watcher-arm and turn-end plugins run later on `session.idle`, and the guard lets the watcher coordinator act first, so the plugins do not race for one lifecycle event.
+@@ -34,6 +38,7 @@ That alternative expands trust and writes outside this repository, so Firstmate
+ 
+ ## Regression coverage
+ 
++`tests/fm-jcode-primary.test.sh` proves the jcode transport delivers the typed nudge once per created session and stays silent for attach, resume, and an absent source.
+ `tests/fm-sessionstart-nudge.test.sh` proves wrapper silence for both gate signals, an unmarked linked worktree, a missing state directory, and an already-owned lock.
+ It proves exact U+2063 `FIRSTMATE_OP:`-prefixed, `session-start`-typed one-line output for a plain primary and a marked linked secondmate primary.
+ `tests/fm-pi-primary-live-e2e.test.sh` and `tests/fm-opencode-primary-live-e2e.test.sh` exercise native startup paths with first-message and later-message Ahoy regressions.
+diff --git a/docs/supervision-protocols/jcode.md b/docs/supervision-protocols/jcode.md
+new file mode 100644
+index 0000000..c47b024
+--- /dev/null
++++ b/docs/supervision-protocols/jcode.md
+@@ -0,0 +1,21 @@
++Mode: jcode foreground checkpoint.
++
++When this session owns supervision and away mode is not active:
++1. Drain first with `bin/fm-wake-drain.sh`.
++2. Source `__FM_X_MODE_ENV__` first when X mode is active.
++3. First cycle: run one foreground watcher checkpoint with exactly `bin/fm-watch-checkpoint.sh --seconds __FM_JCODE_CHECKPOINT__`.
++4. Ordinary wake: if the command prints `signal:`, `stale:`, `check:`, or `heartbeat`, drain queued wakes, handle that wake, then start the next checkpoint.
++5. If the command prints `checkpoint:` or exits 124 with no wake, drain queued wakes anyway, process any queued captain message now visible to jcode, then start the next checkpoint.
++6. Run that command literally, as its own tool call, with no pipe, no redirection, no shell variable, and no surrounding shell syntax.
++   jcode's built-in command safety check refuses a command it cannot statically resolve, and it refuses this one as irreversible the moment a `${...}` expansion or a `| tail` is added.
++   A refusal there is not a firstmate failure and must not be retried in a wrapped form; re-issue the literal command instead.
++7. Never use shell `&`, the `bg` tool, or a jcode swarm agent for firstmate watcher supervision.
++8. Do not run `bin/fm-watch-arm.sh` as jcode's normal supervision command.
++   It has no tracked background mechanism here that both survives the tool call and wakes the model on process exit.
++9. Failure or missing cycle only: drain queued wakes, inspect the failure, then start a fresh foreground checkpoint.
++
++jcode cannot reason while a foreground tool call is running.
++The bounded checkpoint returns control regularly so captain messages and queued wakes can be handled without relying on background-task wake semantics.
++
++jcode's `turn_end` hook is an observer that cannot block a turn end.
++The tracked adapter therefore forces at most one bounded follow-up per blind-turn episode instead of blocking, so this checkpoint loop is the primary continuity mechanism rather than a backstop.
+diff --git a/docs/turnend-guard.md b/docs/turnend-guard.md
+index b7bcb53..f9f963d 100644
+--- a/docs/turnend-guard.md
++++ b/docs/turnend-guard.md
+@@ -45,6 +45,8 @@ If `jq` is missing or hook stdin is empty, the guard exits 0 because it cannot s
+ - Codex registers a `Stop` hook in `.codex/hooks.json`, anchors the executable to the hook process working directory, verifies a Firstmate-shaped hook-bearing root, and passes the original payload to the shared guard.
+ - OpenCode listens for `session.idle` in `.opencode/plugins/fm-primary-turnend-guard.js`, lets the watcher coordinator act first, and calls `client.session.promptAsync` once when the guard returns 2.
+ - Pi listens for `agent_settled` in `.pi/extensions/fm-primary-turnend-guard.ts`, runs once per logical agent run, and calls `pi.sendUserMessage(..., { deliverAs: "followUp" })` once when the guard returns 2.
++- jcode routes its global `turn_end` hook through the single installed dispatcher owned by `bin/fm-jcode-lifecycle-hook.sh`, which delegates to `bin/fm-turnend-guard-jcode.sh`.
++  jcode runs every lifecycle hook except `pre_tool` as a detached observer, so no jcode turn end can be blocked; the adapter forces one bounded follow-up with `jcode transcript --mode send` instead.
+ - Grok registers a `Stop` hook in `.grok/hooks/fm-primary-turnend-guard.json` and delegates capability selection to `bin/fm-turnend-guard-grok.sh`.
+   The tracked Claude Stop entries are inert when `GROK_AGENT` is present, so Grok's Claude-compatible settings loading cannot create a second continuation path.
+ 
+@@ -68,13 +70,17 @@ The alarm cannot repeat during that failure episode, and a later unhealthy stop
+ A positively verified healthy watcher clears the failure notice, alarm, and block budget for a future independent episode.
+ A Claude failure notice describes the automatic mechanism as broken and does not direct a routine manual background arm.
+ 
+-OpenCode, Pi, and pi-signed expose passive callbacks for this purpose.
++OpenCode, Pi, pi-signed, and jcode expose passive callbacks for this purpose.
+ Their adapters fail open at the hook boundary to protect the user session but schedule one bounded follow-up when the predicate blocks.
+ The generated prompts use the canonical `turn-end-guard` kind after the U+2063 `FIRSTMATE_OP: ` prefix, so Ahoy does not treat them as captain messages.
+ Each passive adapter owns a loop latch.
+ Pi keeps the latch across internal tool turns and clears it only when the generated follow-up settles or delivery fails.
+ OpenCode's forced follow-up is supported for persistent TUI sessions and remains fail-open in headless `opencode run`.
+ 
++jcode's latch is a session-keyed record in the effective state directory rather than an in-process flag, because its hook is a fresh detached process every turn.
++A predicate that does not block clears the latch, so one blind-turn episode yields one follow-up while a later episode is warned again.
++A jcode hook process is detected as jcode by `bin/fm-harness.sh` before the Layer 1 markers, so the delivered banner always carries jcode's own repair instruction rather than a foreign harness's mechanism inherited from the launching environment.
++
+ Grok makes exactly one typed capability decision from each running Stop payload.
+ A boolean `stopHookActive` selects native blocking, including both false on the initial stop and true on the bounded continuation.
+ The camel-case field has precedence when both spellings appear; when it is absent, a boolean `stop_hook_active` selects the same native path for compatibility.
+@@ -91,6 +97,8 @@ That warning uses `bin/fm-supervision-instructions.sh --repair-line`, so it alwa
+ - Child crewmate and scout worktrees are outside scope.
+ - A valid secondmate home is in scope; an idle secondmate endpoint with no X-mode relay poll remains healthy because it has no supervision need.
+ - The direct-blocking and bounded passive-follow-up split is limited to the primary integrations listed above.
++- jcode's `session_start`, `turn_start`, `turn_end`, `session_end`, and `post_tool` hooks cannot block or return context; only `pre_tool` can block, and it gates tool calls rather than turn ends.
++- jcode hook configuration is per-user and holds one command per event, so the installed dispatcher is the only supported registration point; a second registration would silently replace the first.
+ - OpenCode headless mode and untrusted Grok project hooks remain fail-open at the host boundary.
+ - Kimi Code CLI 0.29.1 exposes only global `[[hooks]]` configuration in `~/.kimi-code/config.toml`, including a `Stop` event with snake_case payload fields `hook_event_name`, `session_id`, `cwd`, and `stop_hook_active`.
+ - Kimi has no project-level hook configuration and remains outside the primary guard integrations above.
+diff --git a/docs/verification/jcode-harness.md b/docs/verification/jcode-harness.md
+index 949f822..45d2d48 100644
+--- a/docs/verification/jcode-harness.md
++++ b/docs/verification/jcode-harness.md
+@@ -158,3 +158,131 @@ Observed output:
+ ```
+ 
+ Nothing is scoped per task, so two tasks that reuse one pooled worktree path share memory.
++
++## Primary (controller) harness
++
++Evidence below was collected on 2026-08-02 with jcode 0.64.2 on Linux, provider `claude` (OAuth), in a throwaway Firstmate-shaped home on a private `XDG_RUNTIME_DIR`.
++
++### The full hook contract
++
++The installed binary's own embedded `config.toml` template is the authoritative contract, and it documents three events beyond the crew adapter's three.
++
++```sh
++strings -a jcode-linux-x86_64.bin | grep -oE 'JCODE_HOOK_[A-Z_]+' | sort -u
++```
++
++`[hooks]` accepts `turn_start`, `turn_end`, `session_start`, `session_end`, `pre_tool`, and `post_tool`, with `pre_tool_timeout_ms` defaulting to 5000.
++The template states the split this integration depends on:
++
++```text
++# All hooks except pre_tool are observers: detached, fire-and-forget, failures
++# only logged.
++```
++
++and for the gate:
++
++```text
++# Exit 0 allows the call; exit 2 blocks it and stderr is shown to the model as
++# the error; any other outcome (other exits, timeout, missing binary) fails open.
++```
++
++A `pre_tool` gate returning 2 was confirmed live against a real turn:
++
++```text
++  → Error: Tool call blocked by pre_tool hook: FMSMOKE: blocked by firstmate pre_tool gate
++```
++
++The tool name arrives lowercase (`bash`), which is what an arm-pretool, cd, or subagent guard must match on.
++Those PreToolUse-style guards are therefore feasible on jcode; they are not part of this integration and remain unregistered.
++
++### Turn ends cannot be blocked, so delivery is injection
++
++`turn_start` and `turn_end` fire for TUI turns; neither fired for a single-shot `jcode run`.
++Because every non-`pre_tool` hook is a detached observer, no jcode turn end can be blocked and no hook stdout reaches model context.
++`jcode transcript --mode send` injects and submits a message into a live session from an outside process, which is the delivery path both primary adapters use.
++
++An end-to-end blind turn end produced exactly this in the live session:
++
++```text
++2› [transcription] FIRSTMATE_OP: v1 turn-end-guard: ●━━━━━━━━━━━━━━━
++   ●  TURN WOULD END BLIND - SUPERVISION IS OFF
++   ●  1 task(s) in flight, but no live watcher holds this home lock (last beat: never).
++   ●  repair missing watcher supervision with a foreground checkpoint: bin/fm-watch-checkpoint.sh --seconds 180.
++```
++
++### Foreground checkpoint supervision
++
++jcode tolerates a foreground command well past the 180-second checkpoint. A `date +%s; sleep 200; date +%s` tool call returned a clean 200-second gap with no truncation, and the session then sustained the loop on its own:
++
++```text
++✗ bash exit 124 · $ bin/fm-watch-checkpoint.sh --seconds 180
++✗ bash exit 124 · $ bin/fm-watch-checkpoint.sh --seconds 180
++●·· bash ··● · $ bin/fm-watch-checkpoint.sh --seconds 180 · 7m 38s
++```
++
++jcode's built-in bash safety check is what makes the emitted command's exact shape load-bearing.
++The same checkpoint is refused when it carries shell syntax the check cannot statically resolve, and accepted when it is literal:
++
++```text
++✗ bash error: [bash] Error: This command was not run. It is irreversible:
++  $ bin/fm-watch-checkpoint.sh --seconds "${FM_JCODE_WATCH_CHECKPOINT:-180}" 2>&1 | tail -20
++```
++
++```text
++✓ bash $ bin/fm-watch-checkpoint.sh --seconds 20
++```
++
++There is no jcode permission, profile, or environment setting that allows a refused command non-interactively.
++The full `config.toml` schema has no command allowlist or auto-approval key; `[safety]` is notification settings, `[tools]` only selects which tools exist, and `jcode permissions` serves ambient mode rather than interactive tool calls.
++The refusal is answerable only by a human key press in the TUI, so unattended supervision depends on never emitting a command that trips the check.
++`bin/fm-supervision-instructions.sh` therefore renders the checkpoint seconds into a literal command, and the protocol forbids wrapping it in a pipe, redirection, or variable expansion.
++
++That is why the jcode protocol is the codex-shaped foreground checkpoint rather than a background arm.
++jcode does have a `bg` tool, and an early run used it for `bin/fm-watch-arm.sh`; the protocol forbids it because its completion is not a verified model wake.
++
++### Session start reaches the model only by injection
++
++jcode reads `AGENTS.md` (it is the only instruction filename in the binary) and a fresh session addresses the captain correctly, but reading the file did not make it run the command:
++
++```text
++1› [transcription] Good morning.
++Good morning, captain. Standing by, ready for orders.
++```
++
++With the `session_start` transport registered, the same first message ran session start with no human intervention:
++
++```text
++✓ bash $ bin/fm-session-start.sh 2>&1
++Captain, session start is done and the deck is clear...
++```
++
++### Harness detection precedence
++
++A jcode session launched from inside another harness inherits that harness's environment marker. jcode sets no Layer 1 marker of its own, so `CLAUDECODE=1` retained in a multiplexer environment made a jcode session render Claude's supervision protocol, and the delivered repair banner told a jcode primary to use a "Claude Code background task".
++
++`bin/fm-harness.sh` now detects `JCODE_HOOK_EVENT` ahead of the Layer 1 markers, which is unambiguous because jcode sets it only in hooks it spawns itself. That fixes every hook-delivered banner.
++
++It does not fix the session's own detection: a jcode primary launched from inside another harness still resolves to that harness at session start and would render the wrong protocol block. Launch the main jcode session from a clean terminal with no other harness's environment present. Confirm with `bin/fm-harness.sh`, which must print `jcode`.
++
++### Local hardening
++
++The main session must not use jcode's own delegation to bypass Firstmate tracking. Both restrictions are accepted by the client and verified against the worker's reported tool manifest, never against the command line:
++
++```sh
++JCODE_SWARM_ENABLED=0 jcode --provider claude --no-update \
++  --disabled-tools swarm,selfdev,initiative,discover_tools,gmail,ScheduleWakeup
++```
++
++`JCODE_PREVENT_SLEEP_WHILE_STREAMING=false` is also required for a main session: with the default, a polkit `inhibit-block-sleep` password prompt repeatedly overwrote rows of the live TUI, which corrupts the same pane text that composer detection and steering read.
++
++Hook environment overrides bind to the jcode server process, not the client, so a hook installed only through `JCODE_HOOK_*` does not take effect for a session that attaches to an already-running server. `bin/fm-jcode-lifecycle-hook.sh` writes `config.toml`, which jcode re-reads per event, and is the supported registration path.
++
++### Session-start execution shape
++
++jcode ran the injected session-start command as a background task and reported `No output captured`, then read `/tmp/jcode-bg-tasks/<id>.output` to recover the digest.
++No information was lost, but the digest reaches the model a turn later than on other harnesses.
++
++### Not yet exercised
++
++Away-mode daemon supervision has not been exercised on a jcode primary.
++The daemon resolves the primary harness through `bin/fm-harness.sh` and reads liveness through the composer and busy-line patterns the crew adapter already registers, so no jcode-specific gap is known; it is simply unverified.
+diff --git a/tests/fm-jcode-primary.test.sh b/tests/fm-jcode-primary.test.sh
+new file mode 100755
+index 0000000..43633ab
+--- /dev/null
++++ b/tests/fm-jcode-primary.test.sh
+@@ -0,0 +1,306 @@
++#!/usr/bin/env bash
++# Behavior tests for jcode as a firstmate PRIMARY (controller) harness.
++set -u
++
++# shellcheck source=tests/lib.sh
++. "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
++
++HARNESS="$ROOT/bin/fm-harness.sh"
++INSTRUCTIONS="$ROOT/bin/fm-supervision-instructions.sh"
++TURNEND="$ROOT/bin/fm-turnend-guard-jcode.sh"
++NUDGE="$ROOT/bin/fm-sessionstart-nudge-jcode.sh"
++JCODE_HOOK="$ROOT/bin/fm-jcode-lifecycle-hook.sh"
++TMP_ROOT=$(fm_test_tmproot fm-jcode-primary)
++
++# Build a Firstmate-shaped primary home. The secondmate marker is the supported
++# way to be in primary scope without standing up a git checkout; the shared
++# predicate treats a genuinely marked home as a guarded primary.
++make_primary_home() {
++  local home="$TMP_ROOT/$1"
++  mkdir -p "$home/bin" "$home/state"
++  cp "$ROOT/AGENTS.md" "$home/AGENTS.md"
++  cp "$ROOT/bin/fm-turnend-guard.sh" "$ROOT/bin/fm-sessionstart-nudge.sh" \
++    "$ROOT/bin/fm-turnend-guard-jcode.sh" "$ROOT/bin/fm-sessionstart-nudge-jcode.sh" \
++    "$ROOT/bin/fm-supervision-lib.sh" "$ROOT/bin/fm-primary-scope-lib.sh" \
++    "$ROOT/bin/fm-wake-lib.sh" "$ROOT/bin/fm-operational-input.sh" \
++    "$ROOT/bin/fm-gate-refuse-lib.sh" "$ROOT/bin/fm-supervision-instructions.sh" \
++    "$ROOT/bin/fm-harness.sh" "$ROOT/bin/fm-watch.sh" "$home/bin/" 2>/dev/null
++  mkdir -p "$home/docs/supervision-protocols"
++  cp "$ROOT"/docs/supervision-protocols/*.md "$home/docs/supervision-protocols/"
++  printf 'jcode-primary-test\n' > "$home/.fm-secondmate-home"
++  printf '%s\n' "$home"
++}
++
++# A fake jcode that records exactly what a delivery attempt was handed.
++make_fake_jcode() {
++  local dir=$1 fakebin
++  fakebin=$(fm_fakebin "$dir")
++  cat > "$fakebin/jcode" <<'SH'
++#!/usr/bin/env bash
++set -u
++if [ "${1:-}" = transcript ]; then
++  printf '%s\n' "$*" >> "$FM_FAKE_JCODE_ARGS"
++  cat >> "$FM_FAKE_JCODE_SENT"
++  exit 0
++fi
++exit 0
++SH
++  chmod +x "$fakebin/jcode"
++  printf '%s\n' "$fakebin"
++}
++
++in_flight_task() {
++  cat > "$1/state/task-in-flight.meta" <<'EOF'
++window=fmtest:0
++worktree=/tmp/fm-jcode-primary-nonexistent
++project=demo
++harness=jcode
++kind=crew
++mode=local-only
++EOF
++}
++
++test_jcode_hook_process_outranks_a_foreign_harness_marker() {
++  local out
++  out=$(JCODE_HOOK_EVENT=turn_end CLAUDECODE=1 "$HARNESS")
++  [ "$out" = jcode ] \
++    || fail "a jcode hook process with a stale CLAUDECODE marker detected as: $out"
++
++  out=$(JCODE_HOOK_EVENT='' CLAUDECODE=1 "$HARNESS")
++  [ "$out" = claude ] \
++    || fail "an empty jcode hook marker must not claim the session: $out"
++  pass "fm-harness.sh: a jcode lifecycle-hook process is detected as jcode, not a leaked marker"
++}
++
++test_jcode_primary_renders_its_own_supervision_protocol() {
++  local block repair wake
++  block=$("$INSTRUCTIONS" --harness jcode)
++  case "$block" in
++    *"primary harness: jcode"*) : ;;
++    *) fail "the jcode supervision block did not name jcode as the primary harness" ;;
++  esac
++  case "$block" in
++    *"fm-watch-checkpoint.sh"*) : ;;
++    *) fail "the jcode supervision block did not direct a foreground checkpoint" ;;
++  esac
++  case "$block" in
++    *"Mode: Unknown harness fallback"*) fail "jcode still fell back to the unknown-harness snippet" ;;
++  esac
++
++  wake=$(printf '%s\n' "$block" | grep 'Ordinary wake:')
++  case "$wake" in
++    *"fm-watch-checkpoint.sh"*) : ;;
++    *) fail "the jcode ordinary-wake line did not name the foreground checkpoint: $wake" ;;
++  esac
++
++  # jcode's bash safety check refuses a command it cannot statically resolve, and
++  # no jcode setting can answer that refusal without a human key press. The
++  # emitted checkpoint must therefore stay literal.
++  case "$block" in
++    *'--seconds 180'*) : ;;
++    *) fail "the jcode checkpoint command was not rendered literally: $block" ;;
++  esac
++  # shellcheck disable=SC2016 # literal text to search for, not an expansion
++  printf '%s' "$block" | grep -qF '${FM_JCODE_WATCH_CHECKPOINT' \
++    && fail "the emitted jcode checkpoint carries a variable expansion jcode refuses as irreversible"
++  printf '%s' "$block" | grep -qF 'fm-watch-checkpoint.sh --seconds 180 |' \
++    && fail "the emitted jcode checkpoint is piped, which jcode refuses as irreversible" 
++
++  repair=$("$INSTRUCTIONS" --harness jcode --repair-line)
++  case "$repair" in
++    *"fm-watch-checkpoint.sh"*) : ;;
++    *) fail "the jcode repair line did not name the foreground checkpoint: $repair" ;;
++  esac
++  case "$repair" in
++    *"Claude Code background task"*|*"Grok tracked background task"*)
++      fail "the jcode repair line leaked another harness's mechanism: $repair" ;;
++  esac
++  # shellcheck disable=SC2016 # literal text to search for, not an expansion
++  printf '%s' "$repair" | grep -qF '${' \
++    && fail "the jcode repair line is not statically resolvable: $repair"
++  printf '%s' "$repair" | grep -qF '|' \
++    && fail "the jcode repair line is piped, which jcode refuses as irreversible: $repair" 
++  pass "fm-supervision-instructions.sh: jcode renders its own protocol, wake line, and repair line"
++}
++
++test_jcode_checkpoint_seconds_stay_literal_when_configured() {
++  local block
++  block=$(FM_JCODE_WATCH_CHECKPOINT=45 "$INSTRUCTIONS" --harness jcode)
++  case "$block" in
++    *'--seconds 45'*) : ;;
++    *) fail "a configured checkpoint length was not rendered into a literal command" ;;
++  esac
++  pass "fm-supervision-instructions.sh: a configured jcode checkpoint length stays a literal command"
++}
++
++test_turnend_adapter_forces_one_followup_for_a_blind_primary() {
++  local home fakebin sent args
++  home=$(make_primary_home turnend-blind)
++  fakebin=$(make_fake_jcode "$TMP_ROOT/turnend-blind")
++  sent="$TMP_ROOT/turnend-blind/sent.txt"
++  args="$TMP_ROOT/turnend-blind/args.txt"
++  : > "$sent"; : > "$args"
++  in_flight_task "$home"
++
++  PATH="$fakebin:$PATH" FM_FAKE_JCODE_SENT="$sent" FM_FAKE_JCODE_ARGS="$args" \
++    JCODE_HOOK_EVENT=turn_end JCODE_HOOK_CWD="$home" JCODE_HOOK_SESSION_ID=sess-one \
++    "$TURNEND" || fail "the turn-end adapter must always exit zero"
++
++  assert_grep 'FIRSTMATE_OP: v1 turn-end-guard:' "$sent" \
++    "a blind jcode turn end did not deliver a typed turn-end-guard follow-up"
++  assert_grep 'TURN WOULD END BLIND' "$sent" \
++    "the forced follow-up did not carry the guard's own banner"
++  assert_grep 'fm-watch-checkpoint.sh' "$sent" \
++    "the forced follow-up did not carry the jcode repair instruction"
++  assert_grep '--mode send' "$args" \
++    "the adapter did not submit the follow-up into the live session"
++  assert_present "$home/state/.jcode-turnend-latch" \
++    "the adapter did not latch its one forced follow-up"
++
++  # A second blind turn end in the same session must stay silent.
++  : > "$sent"
++  PATH="$fakebin:$PATH" FM_FAKE_JCODE_SENT="$sent" FM_FAKE_JCODE_ARGS="$args" \
++    JCODE_HOOK_EVENT=turn_end JCODE_HOOK_CWD="$home" JCODE_HOOK_SESSION_ID=sess-one \
++    "$TURNEND" || fail "the latched turn-end adapter must still exit zero"
++  [ ! -s "$sent" ] \
++    || fail "the adapter forced a second follow-up in one blind episode: $(cat "$sent")"
++  pass "fm-turnend-guard-jcode.sh: one bounded follow-up per blind episode, carrying the jcode repair line"
++}
++
++test_turnend_adapter_is_silent_and_self_healing_when_supervision_is_healthy() {
++  local home fakebin sent args
++  home=$(make_primary_home turnend-healthy)
++  fakebin=$(make_fake_jcode "$TMP_ROOT/turnend-healthy")
++  sent="$TMP_ROOT/turnend-healthy/sent.txt"
++  args="$TMP_ROOT/turnend-healthy/args.txt"
++  : > "$sent"; : > "$args"
++  # No task in flight at all: the shared predicate has nothing to supervise.
++  printf 'session=sess-two\nat=%s\n' "$(date +%s)" > "$home/state/.jcode-turnend-latch"
++
++  PATH="$fakebin:$PATH" FM_FAKE_JCODE_SENT="$sent" FM_FAKE_JCODE_ARGS="$args" \
++    JCODE_HOOK_EVENT=turn_end JCODE_HOOK_CWD="$home" JCODE_HOOK_SESSION_ID=sess-two \
++    "$TURNEND" || fail "the turn-end adapter must always exit zero"
++
++  [ ! -s "$sent" ] || fail "a healthy turn end still forced a follow-up: $(cat "$sent")"
++  assert_absent "$home/state/.jcode-turnend-latch" \
++    "a healthy turn end did not clear the latch, so a later blind turn would stay silent"
++  pass "fm-turnend-guard-jcode.sh: healthy turn ends stay silent and re-arm the next warning"
++}
++
++test_turnend_adapter_ignores_other_events_and_foreign_directories() {
++  local home fakebin sent args other
++  home=$(make_primary_home turnend-inert)
++  fakebin=$(make_fake_jcode "$TMP_ROOT/turnend-inert")
++  sent="$TMP_ROOT/turnend-inert/sent.txt"
++  args="$TMP_ROOT/turnend-inert/args.txt"
++  : > "$sent"; : > "$args"
++  in_flight_task "$home"
++  other="$TMP_ROOT/turnend-inert/elsewhere"
++  mkdir -p "$other"
++
++  PATH="$fakebin:$PATH" FM_FAKE_JCODE_SENT="$sent" FM_FAKE_JCODE_ARGS="$args" \
++    JCODE_HOOK_EVENT=turn_start JCODE_HOOK_CWD="$home" JCODE_HOOK_SESSION_ID=sess-three \
++    "$TURNEND" || fail "the adapter must exit zero for a non-turn_end event"
++  [ ! -s "$sent" ] || fail "a turn_start event produced a turn-end follow-up"
++
++  PATH="$fakebin:$PATH" FM_FAKE_JCODE_SENT="$sent" FM_FAKE_JCODE_ARGS="$args" \
++    JCODE_HOOK_EVENT=turn_end JCODE_HOOK_CWD="$other" JCODE_HOOK_SESSION_ID=sess-three \
++    "$TURNEND" || fail "the adapter must exit zero outside a Firstmate home"
++  [ ! -s "$sent" ] || fail "a jcode session outside any Firstmate home produced a follow-up"
++
++  PATH="$fakebin:$PATH" FM_FAKE_JCODE_SENT="$sent" FM_FAKE_JCODE_ARGS="$args" \
++    JCODE_HOOK_EVENT=turn_end JCODE_HOOK_CWD="relative/path" JCODE_HOOK_SESSION_ID=sess-three \
++    "$TURNEND" || fail "the adapter must exit zero for a relative working directory"
++  [ ! -s "$sent" ] || fail "a relative working directory produced a follow-up"
++
++  PATH="$fakebin:$PATH" FM_FAKE_JCODE_SENT="$sent" FM_FAKE_JCODE_ARGS="$args" \
++    JCODE_HOOK_EVENT=turn_end JCODE_HOOK_CWD="$home" JCODE_HOOK_SESSION_ID='bad;id' \
++    "$TURNEND" || fail "the adapter must exit zero for an unusable session id"
++  [ ! -s "$sent" ] || fail "an unusable session id was still used as a delivery target"
++  pass "fm-turnend-guard-jcode.sh: inert for other events, foreign directories, and unusable identifiers"
++}
++
++test_sessionstart_adapter_delivers_the_shared_nudge_once_per_session() {
++  local home fakebin sent args
++  home=$(make_primary_home nudge-create)
++  fakebin=$(make_fake_jcode "$TMP_ROOT/nudge-create")
++  sent="$TMP_ROOT/nudge-create/sent.txt"
++  args="$TMP_ROOT/nudge-create/args.txt"
++  : > "$sent"; : > "$args"
++
++  PATH="$fakebin:$PATH" FM_FAKE_JCODE_SENT="$sent" FM_FAKE_JCODE_ARGS="$args" \
++    JCODE_HOOK_EVENT=session_start JCODE_HOOK_SOURCE=create \
++    JCODE_HOOK_CWD="$home" JCODE_HOOK_SESSION_ID=sess-start \
++    "$NUDGE" || fail "the session-start adapter must always exit zero"
++
++  assert_grep 'FIRSTMATE_OP: v1 session-start:' "$sent" \
++    "session creation did not deliver the typed session-start nudge"
++  assert_grep 'bin/fm-session-start.sh' "$sent" \
++    "the delivered nudge did not name the session-start command"
++  assert_grep '--mode send' "$args" \
++    "the adapter did not submit the nudge into the live session"
++
++  : > "$sent"
++  PATH="$fakebin:$PATH" FM_FAKE_JCODE_SENT="$sent" FM_FAKE_JCODE_ARGS="$args" \
++    JCODE_HOOK_EVENT=session_start JCODE_HOOK_SOURCE=create \
++    JCODE_HOOK_CWD="$home" JCODE_HOOK_SESSION_ID=sess-start \
++    "$NUDGE" || fail "the latched session-start adapter must still exit zero"
++  [ ! -s "$sent" ] || fail "the same session was nudged twice: $(cat "$sent")"
++  pass "fm-sessionstart-nudge-jcode.sh: one shared-wrapper nudge per created session"
++}
++
++test_sessionstart_adapter_ignores_attach_and_resume() {
++  local home fakebin sent args source
++  home=$(make_primary_home nudge-attach)
++  fakebin=$(make_fake_jcode "$TMP_ROOT/nudge-attach")
++  sent="$TMP_ROOT/nudge-attach/sent.txt"
++  args="$TMP_ROOT/nudge-attach/args.txt"
++  : > "$sent"; : > "$args"
++
++  for source in attach resume ''; do
++    PATH="$fakebin:$PATH" FM_FAKE_JCODE_SENT="$sent" FM_FAKE_JCODE_ARGS="$args" \
++      JCODE_HOOK_EVENT=session_start JCODE_HOOK_SOURCE="$source" \
++      JCODE_HOOK_CWD="$home" JCODE_HOOK_SESSION_ID=sess-attach \
++      "$NUDGE" || fail "the session-start adapter must exit zero for source '$source'"
++    [ ! -s "$sent" ] \
++      || fail "a '$source' session start re-ran the session-start instruction: $(cat "$sent")"
++  done
++  pass "fm-sessionstart-nudge-jcode.sh: only session creation nudges, never attach or resume"
++}
++
++test_installed_hook_region_covers_the_primary_events() {
++  local home config out
++  home="$TMP_ROOT/install/jcode-home"
++  mkdir -p "$home"
++  printf '[hooks]\n' > "$home/config.toml"
++  config="$home/config.toml"
++
++  out=$(JCODE_HOME="$home" HOME="$TMP_ROOT/install" "$JCODE_HOOK" install 2>&1) \
++    || fail "installing the jcode lifecycle hook failed: $out"
++
++  assert_grep 'session_start = ' "$config" \
++    "the installed region does not register session_start, so the primary is never nudged"
++  assert_grep 'turn_end = ' "$config" \
++    "the installed region does not register turn_end, so the primary turn-end guard never runs"
++
++  assert_grep 'fm-turnend-guard-jcode.sh' "$home/fm-turn-lifecycle.sh" \
++    "the installed dispatcher does not delegate the primary turn-end guard"
++  assert_grep 'fm-sessionstart-nudge-jcode.sh' "$home/fm-turn-lifecycle.sh" \
++    "the installed dispatcher does not delegate the primary session-start nudge"
++
++  out=$(JCODE_HOME="$home" HOME="$TMP_ROOT/install" "$JCODE_HOOK" remove 2>&1) \
++    || fail "removing the jcode lifecycle hook failed: $out"
++  assert_no_grep 'session_start = ' "$config" \
++    "removal left the session_start registration behind"
++  pass "fm-jcode-lifecycle-hook.sh: one installed dispatcher registers both primary events"
++}
++
++test_jcode_hook_process_outranks_a_foreign_harness_marker
++test_jcode_primary_renders_its_own_supervision_protocol
++test_jcode_checkpoint_seconds_stay_literal_when_configured
++test_turnend_adapter_forces_one_followup_for_a_blind_primary
++test_turnend_adapter_is_silent_and_self_healing_when_supervision_is_healthy
++test_turnend_adapter_ignores_other_events_and_foreign_directories
++test_sessionstart_adapter_delivers_the_shared_nudge_once_per_session
++test_sessionstart_adapter_ignores_attach_and_resume
++test_installed_hook_region_covers_the_primary_events

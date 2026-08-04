@@ -1,6 +1,8 @@
 # Shell scripts must stay LF or bash fails with "bad interpreter: /bin/bash^M"
 # when the repo is cloned on Windows with autocrlf on.
 *.sh text eol=lf
+# git am rejects a patch whose body was rewritten to CRLF.
+*.patch text eol=lf
 *.lua text eol=lf
 *.toml text eol=lf
 *.json text eol=lf
