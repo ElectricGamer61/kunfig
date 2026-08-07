@@ -176,6 +176,13 @@ surfaces every one of them under Captain's Call. If that list is long and
 nothing is running, the fleet is not stuck - it is waiting, and knob 2 is
 usually why.
 
+### Running it while away
+
+[`docs/AWAY.md`](docs/AWAY.md) covers driving the fleet from a phone: push
+notifications to your phone with ntfy, reaching the machine from any network
+with Tailscale and Termius, and `/afk` so routine events stop interrupting you.
+It includes a pre-departure checklist.
+
 ---
 
 ## Where your code lives
