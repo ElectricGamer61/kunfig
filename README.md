@@ -93,6 +93,91 @@ runs it for you at the end.
 
 ---
 
+## How the workflow actually works
+
+**Read this part.** Installing is the easy half. The setup is genuinely opaque
+until someone draws the model for you, and every document inside it is written
+for the agents reading them rather than for the person driving.
+
+### FirstMate is a dispatcher, not a coder
+
+It never writes your code. You talk to it like a manager: it breaks work into
+tasks, picks a harness and model for each, spawns a **crewmate** to do the work,
+supervises, and reports back.
+
+Each crewmate works in its own git worktree under `~/.treehouse/` - a separate
+checkout of your project. That is why several can run at once without colliding,
+and why your real project folder never fills up with half-finished work.
+
+### The loop
+
+```text
+you: "add invite links to sudoku-race"
+  -> FirstMate opens a task, picks harness + model, spawns a crewmate
+  -> the crewmate works in an isolated copy
+  -> it opens a PR; tests run
+  -> a gate: who approves the merge?
+  -> merged, and reported back to you
+```
+
+Your job is the first line, and sometimes the gate. Everything in between is
+not yours to drive.
+
+### What you type
+
+Almost all of it is plain English. The commands are few:
+
+| | |
+|---|---|
+| plain English | "build X in norte", "fix the login bug" - this is 90% of it |
+| `/bearings` | the catch-up: what needs you, what landed, what is running, what is queued |
+| `/afk` | you are stepping away; routine updates get batched, only real decisions escalate |
+| `/ahoy` | start of session |
+
+`/bearings` is the one people miss. It is the answer to "so what did you do" -
+run it instead of asking, and it writes a dated report to
+`data/status-report-<date>.md` as well.
+
+### The three knobs
+
+Set per project in FirstMate's registry at `data/projects.md`.
+
+1. **Delivery mode** - how work lands.
+   `no-mistakes` (full pipeline, then a PR), `direct-PR` (a PR, no pipeline), or
+   `local-only` (a clean local branch, no remote needed).
+
+2. **`yolo`** - **who approves routine gates. This is the one that decides how
+   often the fleet stops and waits for you.**
+   Off (the default), the captain owns every ask-user finding, every PR merge,
+   and every local merge approval. On a project where you are the only
+   stakeholder that means work halts constantly, waiting on approvals you would
+   almost always have given. On, FirstMate decides routine gates within your
+   original request and accepted task criteria, and merges green work.
+   It never becomes reckless: destructive, irreversible, and security-sensitive
+   choices still escalate, anything that would materially expand the product or
+   engineering contract still escalates, and a red PR is never merged.
+
+3. **`config/crew-dispatch.json`** - which harness and model handles which kind
+   of task. Worth editing to match where your subscription money actually is;
+   routing planning to one provider and implementation to another is the point
+   of the file.
+
+### Where state lives
+
+| | |
+|---|---|
+| `data/projects.md` | the project registry, including each project's modes |
+| `data/<task-id>/` | one folder per task, with its report |
+| `projects/<repo>` | your actual code |
+| `config/wedge-alarm` | optional: push a stalled-supervisor alert to your phone |
+
+Anything genuinely waiting on you is a **decision hold**, and `/bearings`
+surfaces every one of them under Captain's Call. If that list is long and
+nothing is running, the fleet is not stuck - it is waiting, and knob 2 is
+usually why.
+
+---
+
 ## Where your code lives
 
 FirstMate keeps project clones in its own workspace:
