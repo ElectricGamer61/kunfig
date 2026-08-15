@@ -1,0 +1,20 @@
+Answers:
+
+**Where routing dispatch is implemented:** Not in this repo — `app.handle` (lib/application.js:177) delegates entirely to `this.router.handle(req, res, done)`, where `this.router` is an instance of the external `router` npm package (lazily created around lib/application.js:69-80). This repo has no Layer/Router/path-matching code of its own.
+
+**Middleware entry points:** `app.use` (lib/application.js, wraps `this.router.use`), `app.route(path)` (line 256, returns `this.router.route(path)`), the per-verb methods generated at line 471-472 (`app[method] = ...` for each entry in `lib/utils.js`'s `methods` list), and `app.all` (line 494-499, loops over `methods` calling each verb on the route). All of these ultimately register on `this.router` from the external `router` package.
+
+**Error propagation from a route handler:** Handler errors flow into the external `router` package's dispatch (next(err) mechanics live there, not in this repo). Once an error reaches the end of the stack, `app.handle`'s `done` callback (built from `finalhandler(req, res, {env, onerror: logerror})`) is invoked, which sends the error response; `logerror` in lib/application.js writes to stderr in non-test env.
+
+**Where to add a new HTTP method:** `lib/utils.js:29` — `exports.methods = METHODS.map(m => m.toLowerCase())`, sourced from Node's `http.METHODS`. That list is consumed by lib/application.js:471 (`methods.forEach` generating `app[method]`) and lib/application.js:494-499 (`app.all`). Since `METHODS` comes from Node's `http` module, you can't truly "add" an HTTP method here — you'd only filter/extend the mapped array in lib/utils.js:29 if you wanted a method Node doesn't already list. Actual verb matching/registration logic is inside the external `router` package, not this repo.
+
+**req.params parsing:** Not present anywhere in `lib/*` — it's populated entirely inside the external `router` package during route matching. This repo only reads/uses `req.params` incidentally (e.g., in view/route helpers), never sets it.
+
+**Router/Layer relationship:** Both live entirely in the external `router` npm package, not in this repo. `lib/application.js` only holds a single `this.router` instance (a Router) and forwards `use`/`route`/verb calls to it; Layer objects (which wrap each registered middleware/route with its path-matching logic) are an internal implementation detail of that package, invisible to `lib/*`.
+
+**Where query strings are parsed:** Not in `lib/application.js`/`request.js` directly — `req.query` is defined as a getter in lib/request.js using the `qs`/`parseurl` parsing configured via `app.set('query parser', ...)`, with the actual string-to-object parsing done by the `qs` package (required in lib/utils.js) or Node's `querystring` depending on the configured parser.
+
+**Smallest diff to add a HEAD shortcut method:** Since `head` is already included in `http.METHODS`/`lib/utils.js`'s `methods` list, `app.head` already exists via the line 471 loop — no diff is needed for a generic shortcut. If instead you want a HEAD *alias that mirrors GET* (e.g., `app.head === app.get`, similar to how some routers auto-add HEAD for every GET), the smallest diff would be in lib/application.js right after the `methods.forEach` block (~line 472-493): add `app.head = app.head || app.get;` — but note actual route matching for HEAD-vs-GET fallback would still need support from the external `router` package, so this only affects the app-level convenience alias, not real dispatch behavior.
+
+FILES: lib/application.js, lib/utils.js, lib/request.js
+FACT: This repo's `lib/*` implements only the Express app-level surface (app.use/METHOD/route/all, req.query, View, error sink via finalhandler); all routing dispatch, Layer/Router internals, and req.params population are delegated to the external `router` npm package via the lazily-created `this.router` instance in lib/application.js.

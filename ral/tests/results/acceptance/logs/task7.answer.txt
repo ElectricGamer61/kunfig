@@ -1,0 +1,69 @@
+Now I have everything needed to answer all 8 questions concisely.
+
+---
+
+**1. Where are query strings parsed?**
+`lib/request.js:230-241` — the `req.query` getter calls `parseurl` on `req` to extract the raw query string, then runs it through `this.app.get('query parser fn')` (compiled in `lib/utils.js` via `compileQueryParser`, wired in `lib/application.js:367-368` when `app.set('query parser', ...)` is called). Default parser is `'simple'` (set in `application.js:97`).
+
+FILES: lib/request.js, lib/application.js, lib/utils.js
+FACT: `req.query` is a lazy getter in lib/request.js that parses `parseurl(this).query` through the app's configured `query parser fn` setting.
+
+---
+
+**2. Where is routing dispatch implemented?**
+Not in this repo — delegated entirely to the external `router` npm package. `lib/application.js:69-82` lazily instantiates `this.router = new Router(...)`, and `app.handle` (`application.js:177`) calls `this.router.handle(req, res, done)`. This repo has no Layer/Router/matching logic of its own.
+
+FILES: lib/application.js
+FACT: All path matching/dispatch is delegated to `this.router.handle()` from the external `router` package; `lib/application.js` only wires it up.
+
+---
+
+**3. All middleware entry points**
+- `app.use(fn)` — `lib/application.js:190` (proxies to `router.use`)
+- `app.route(path)` — `lib/application.js:256` (proxies to `router.route`)
+- `app.METHOD(path, ...)` for each verb in `lib/utils.js`'s `methods` list (all lowercased `http.METHODS`) — generated at `lib/application.js:471-482`
+- `app.all(path, ...)` — `lib/application.js:494` (applies to every method in `methods`)
+- `app.param(name, fn)` — `lib/application.js:322` (proxies to `router.param`)
+
+FILES: lib/application.js, lib/utils.js
+FACT: Every app-level middleware/route registration method funnels through `this.router` (use/route/param) or is generated per-verb from `lib/utils.js`'s `methods` array.
+
+---
+
+**4. Error propagation from a route handler**
+A handler calling `next(err)` (or throwing, since `router` wraps handlers) propagates the error through the `router` package's internal stack, which is outside this repo. If nothing catches it, it reaches the terminal `done` in `app.handle` (`lib/application.js:154`), which defaults to `finalhandler(req, res, { env, onerror: logerror.bind(this) })`. `logerror` (`application.js:615`) just `console.error`s outside test env; `finalhandler` sends the actual error response.
+
+FILES: lib/application.js
+FACT: Unhandled route errors bubble through the external `router` package to `app.handle`'s `finalhandler` callback, which is this repo's sole terminal error sink.
+
+---
+
+**5. Where to add a new HTTP method**
+Nowhere in this repo by design — `lib/utils.js:29` derives `exports.methods` from Node's built-in `http.METHODS` (`require('node:http').METHODS`), and `lib/application.js:471` generates `app[method]` for every entry automatically. A genuinely new HTTP method would need to exist in Node's `http.METHODS` first; this repo has no manual method list to edit.
+
+FILES: lib/utils.js, lib/application.js
+FACT: `app.METHOD` functions are generated dynamically from `require('node:http').METHODS`, not hand-maintained, so adding a method means it must appear in Node's METHODS list.
+
+---
+
+**6. All places `req.params` is parsed**
+None in this repo — `req.params` population is entirely internal to the external `router` package (via its Layer/Route matching), never touched in `lib/*`.
+
+FILES: lib/application.js
+FACT: `req.params` is populated exclusively inside the external `router` package during `this.router.handle()`; this repo has no `req.params` logic.
+
+---
+
+**7. Router/Layer relationship**
+Both `Router` and `Layer` are internal to the external `router` npm package, not implemented in this repo. `lib/application.js` only holds one `Router` instance (`this.router`, lazily created at line 69-82) and calls `.handle()`, `.use()`, `.route()`, `.param()` on it. This repo has no visibility into how Router composes Layers internally.
+
+FILES: lib/application.js
+FACT: Router/Layer internals live entirely in the external `router` package; this repo treats `this.router` as an opaque object exposing `.handle/.use/.route/.param`.
+
+---
+
+**8. Smallest diff to add a HEAD shortcut method**
+Not needed — `'head'` is already included automatically. `lib/utils.js:29` builds `methods` from `require('node:http').METHODS`, which already contains `'HEAD'`, and `lib/application.js:471-482`'s `methods.forEach` loop already generates `app.head(path, ...)` from that list. So `app.head` already exists with zero repo changes.
+
+FILES: lib/utils.js, lib/application.js
+FACT: `app.head` already exists today via the generic `methods.forEach` generator in lib/application.js, since `'head'` is part of Node's `http.METHODS`; no diff is needed to add it.

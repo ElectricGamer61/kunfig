@@ -344,6 +344,78 @@
       "audience": "operator-current"
     },
     {
+      "path": "ral/README.md",
+      "audience": "public-product"
+    },
+    {
+      "path": "ral/tests/fixtures/acceptance_tasks.txt",
+      "audience": "maintainer-verification"
+    },
+    {
+      "path": "ral/tests/results/acceptance-control/logs/task1.answer.txt",
+      "audience": "maintainer-verification"
+    },
+    {
+      "path": "ral/tests/results/acceptance-control/logs/task2.answer.txt",
+      "audience": "maintainer-verification"
+    },
+    {
+      "path": "ral/tests/results/acceptance-control/logs/task3.answer.txt",
+      "audience": "maintainer-verification"
+    },
+    {
+      "path": "ral/tests/results/acceptance-control/logs/task4.answer.txt",
+      "audience": "maintainer-verification"
+    },
+    {
+      "path": "ral/tests/results/acceptance-control/logs/task5.answer.txt",
+      "audience": "maintainer-verification"
+    },
+    {
+      "path": "ral/tests/results/acceptance-control/logs/task6.answer.txt",
+      "audience": "maintainer-verification"
+    },
+    {
+      "path": "ral/tests/results/acceptance-control/logs/task7.answer.txt",
+      "audience": "maintainer-verification"
+    },
+    {
+      "path": "ral/tests/results/acceptance-control/logs/task8.answer.txt",
+      "audience": "maintainer-verification"
+    },
+    {
+      "path": "ral/tests/results/acceptance/logs/task1.answer.txt",
+      "audience": "maintainer-verification"
+    },
+    {
+      "path": "ral/tests/results/acceptance/logs/task2.answer.txt",
+      "audience": "maintainer-verification"
+    },
+    {
+      "path": "ral/tests/results/acceptance/logs/task3.answer.txt",
+      "audience": "maintainer-verification"
+    },
+    {
+      "path": "ral/tests/results/acceptance/logs/task4.answer.txt",
+      "audience": "maintainer-verification"
+    },
+    {
+      "path": "ral/tests/results/acceptance/logs/task5.answer.txt",
+      "audience": "maintainer-verification"
+    },
+    {
+      "path": "ral/tests/results/acceptance/logs/task6.served.txt",
+      "audience": "maintainer-verification"
+    },
+    {
+      "path": "ral/tests/results/acceptance/logs/task7.answer.txt",
+      "audience": "maintainer-verification"
+    },
+    {
+      "path": "ral/tests/results/acceptance/logs/task8.answer.txt",
+      "audience": "maintainer-verification"
+    },
+    {
       "path": "skills/stow/SKILL.md",
       "audience": "public-product"
     }

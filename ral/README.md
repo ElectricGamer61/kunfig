@@ -99,8 +99,8 @@ ral/tests/acceptance_run.sh --no-gate ...  # control arm, GATE disabled
 
 Replays Trial 02/03's original 8-task set against a shallow clone of `expressjs/express`
 with real `claude -p` calls - same tasks, same `--allowed-tools Read,Grep,Glob`, same
-`sonnet` model, same driver shape as Trial 03's `driver_indexed.sh`. Raw CSVs and per-task
-JSON responses are in `tests/results/`.
+`sonnet` model, same driver shape as Trial 03's `driver_indexed.sh`. Raw CSVs, per-task
+JSON, and answers are in `tests/results/`.
 
 ## Acceptance results
 

@@ -1,0 +1,8 @@
+`app.head` already exists — no diff needed.
+
+`lib/utils.js:29` builds `methods` from Node's `http.METHODS` (lowercased), which includes `'head'`, and `lib/application.js:471-493` does `methods.forEach(method => { app[method] = ... })`, registering `app.head(path, ...cb)` automatically alongside every other verb (delegating to `this.router.head` in the underlying `router` package). So a "HEAD shortcut method" is already present with zero extra code.
+
+If the goal is instead to special-case HEAD to auto-fall-back to a route's GET handler when no explicit HEAD handler is registered (a common real Express feature request), the smallest diff would be in `app.handle` in `lib/application.js`: before dispatching, if `req.method === 'HEAD'` and the router reports no matching layer, retry lookup as `'GET'`. That requires touching the external `router` package's matching, not just `lib/utils.js`, so it's a larger change than the trivial case above — confirm which behavior is actually wanted before writing that patch.
+
+FILES: lib/application.js, lib/utils.js
+FACT: `app.head` (and every other HTTP verb shortcut) is generated generically in lib/application.js's `methods.forEach` loop over `lib/utils.js`'s `methods` array, which is `http.METHODS.map(m => m.toLowerCase())` — since `http.METHODS` includes `'HEAD'`, `app.head` already exists with no dedicated code.

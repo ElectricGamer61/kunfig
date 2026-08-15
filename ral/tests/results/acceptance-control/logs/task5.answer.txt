@@ -1,0 +1,18 @@
+**Where req.params is parsed:** Nowhere in this repo. `lib/utils.js:113` sets `ret.params` but that's parsing Accept-header media-type parameters (unrelated). `lib/response.js:358-359` is just a JSDoc example. Actual `req.params` population from route path matching happens entirely in the external `router` package (not vendored in this repo — `node_modules/router` isn't even present locally).
+
+**Routing dispatch:** Implemented entirely in the external `router` package. `lib/application.js` only wires it in via `app.router` and delegates in `app.handle`.
+
+**Middleware entry points:** `app.use()` and `app.METHOD()` (lib/application.js), plus the built-in middleware factories exposed on `express` itself: `express.json`, `express.urlencoded`, `express.static`, `express.Router` (lib/express.js).
+
+**Error propagation:** A handler calls `next(err)`; the `router` package walks forward to the next error-handling (4-arg) middleware. If none handles it, it reaches `app.handle` (lib/application.js:152-156), which hands off to `finalhandler`.
+
+**Adding a new HTTP method:** Not in this repo — method dispatch/enumeration lives in the external `router` package. You'd add it there, then it becomes available for `app.METHOD` generation in lib/application.js.
+
+**Router/Layer relationship:** Both are external `router` package concepts, not implemented here. This repo only creates/wires a Router instance (`app.router`) and calls into it from `app.handle`.
+
+**Query string parsing:** Not in this repo's core dispatch path — `lib/utils.js` requires `qs` and `node:querystring` for the query parser settings (`app.set('query parser', ...)`), but actual parsing of `req.url`'s query string happens via those dependencies, invoked by the `router`/request layer, not implemented in lib/*.js itself.
+
+**Smallest diff to add a HEAD shortcut:** No change needed in this repo — `app.METHOD` in lib/application.js generically generates a method function for every verb the `router` package's `methods` list exposes; if `router` already lists `head`, `app.head()` already exists. If it didn't, the fix would live in the external `router`/`methods` package, not here.
+
+FILES: lib/application.js, lib/express.js, lib/request.js, lib/response.js, lib/utils.js, package.json
+FACT: This repo (expressjs/express) contains no route-matching/param-parsing/method-dispatch logic at all — everything routing-related is delegated to the external `router` npm package, which isn't even present in this checkout's node_modules.
