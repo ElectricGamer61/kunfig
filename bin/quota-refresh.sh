@@ -19,9 +19,15 @@ if ! mkdir "$LOCKDIR" 2>/dev/null; then
 fi
 trap 'rmdir "$LOCKDIR" 2>/dev/null || true' EXIT
 
-# nvm's node is not on PATH for a non-login shell, so resolve it explicitly.
+# node is not always on PATH for a non-login shell, so resolve it explicitly:
+# nvm's bin dir on Linux/macOS/WSL, the npm global dir on native Windows.
 NODE_BIN="$(ls -d "$HOME"/.nvm/versions/node/*/bin 2>/dev/null | tail -1)"
 export PATH="$HOME/.local/bin:${NODE_BIN:-}:$PATH"
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*)
+    export PATH="$PATH:${APPDATA:-$HOME/AppData/Roaming}/npm"
+    ;;
+esac
 
 command -v quota-axi >/dev/null 2>&1 || exit 0
 

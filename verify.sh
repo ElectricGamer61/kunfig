@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Checks every requirement of the workflow. Exit 0 means the setup is complete.
+# Checks every requirement of the workflow on WSL, Linux, or macOS.
+# (Native Windows uses verify.ps1.) Exit 0 means the setup is complete.
 set -u
 
 FAIL=0
@@ -21,27 +22,29 @@ bad()  { printf "FAIL %s\n" "$*"; FAIL=1; }
 note() { printf "NOTE %s\n" "$*"; }
 
 echo "== Agent stack =="
-for c in pi herdr opencode claude treehouse no-mistakes \
+for c in pi herdr opencode claude treehouse no-mistakes gnhf \
          gh-axi chrome-devtools-axi lavish-axi tasks-axi quota-axi; do check "$c"; done
 
 echo
 echo "== Shell and CLI =="
 for c in git gh jq node npm zsh starship nvim rg fd fzf lazygit; do check "$c"; done
 
-echo
-echo "== WSL-native paths =="
-# A Linux tool resolving under /mnt/c is the Windows copy leaking in. It will
-# appear to work and then fail in confusing ways.
-for c in node npm pi herdr opencode claude; do
-  p="$(command -v "$c" 2>/dev/null || true)"
-  if [ -z "$p" ]; then
-    printf "SKIP %-22s not installed\n" "$c"
-  elif [[ "$p" == /mnt/c/* ]]; then
-    bad "$c points at the Windows install: $p"
-  else
-    printf "OK   %-22s %s\n" "$c" "$p"
-  fi
-done
+if [ -f /proc/version ] && grep -qi microsoft /proc/version 2>/dev/null; then
+  echo
+  echo "== WSL-native paths =="
+  # A Linux tool resolving under /mnt/c is the Windows copy leaking in. It will
+  # appear to work and then fail in confusing ways. Only meaningful on WSL.
+  for c in node npm pi herdr opencode claude; do
+    p="$(command -v "$c" 2>/dev/null || true)"
+    if [ -z "$p" ]; then
+      printf "SKIP %-22s not installed\n" "$c"
+    elif [[ "$p" == /mnt/c/* ]]; then
+      bad "$c points at the Windows install: $p"
+    else
+      printf "OK   %-22s %s\n" "$c" "$p"
+    fi
+  done
+fi
 
 echo
 echo "== Config links =="

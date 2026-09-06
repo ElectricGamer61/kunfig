@@ -1,21 +1,27 @@
 # kunfig
 
-**Kun Chen's agentic engineering setup, on Windows.**
+**Kun Chen's agentic engineering setup, on any machine.**
 
-[Kun's dotfiles](https://github.com/kunchenguid/dotfiles) are macOS, built on Nix
-and Homebrew. They will not run on Windows. This is a port: the same tools, the
-same configs, the same keybindings, installed the way Windows and Linux actually
-want them.
+[Kun's dotfiles](https://github.com/kunchenguid/dotfiles) are macOS, built on
+Nix. This is a port: the same tools, the same configs, the same keybindings,
+installed the way each platform actually wants them. Four supported paths:
 
-Two commands. Maybe twenty minutes, most of it downloads.
+| Platform | Installer | Commands |
+|---|---|---|
+| **Windows (native)** | `install.ps1 -Mode native` | 1 |
+| **Windows (WSL)** | `install.ps1 -Mode wsl` → `install/wsl.sh` | 2 |
+| **Linux** (Debian/Ubuntu) | `bash install.sh` | 1 |
+| **macOS** | `bash install.sh` | 1 |
+
+Maybe twenty minutes, most of it downloads.
 
 ---
 
 ## What you get
 
 ```text
-WezTerm  (opens straight into Linux, rose-pine, Hack Nerd Font)
-└── WSL Ubuntu
+WezTerm  (rose-pine, Hack Nerd Font)
+└── your shell  (zsh + starship, or PowerShell 7 + starship on native Windows)
     └── Herdr
         └── Pi running as FirstMate
             ├── Pi crewmates
@@ -23,6 +29,7 @@ WezTerm  (opens straight into Linux, rose-pine, Hack Nerd Font)
             ├── Claude Code
             ├── Treehouse worktrees
             ├── No Mistakes
+            ├── gnhf  (overnight loops)
             └── AXI tools
 ```
 
@@ -32,52 +39,64 @@ verified harness, for crewmates and for FirstMate itself. See
 and what to do when upstream moves under it.
 
 Plus the shell Kun actually works in: **zsh** with autosuggestions and syntax
-highlighting, a **starship** prompt, **Neovim** with his rose-pine config, and
-`rg` `fd` `fzf` `jq` `lazygit`.
-
-It also fixes two things WSL gets wrong out of the box: URLs now open in your
-Windows browser (so OAuth logins actually complete), and the runtime libraries
-Electron apps need are installed up front.
+highlighting (on native Windows: **PowerShell 7** with PSReadLine predictions,
+the same ghost-text-plus-Ctrl+F feel), a **starship** prompt, **Neovim** with
+his rose-pine config, and `rg` `fd` `fzf` `jq` `lazygit`.
 
 ---
 
 ## Install
 
-### 1. Windows
+### Windows, native (no WSL)
 
-Download this repo (green **Code** button → **Download ZIP**) and unzip it.
+Everything runs directly on Windows: Herdr went Windows-GA in v0.8.2, and
+Treehouse, No Mistakes, Pi, OpenCode, gnhf, and the AXI tools all ship Windows
+builds. FirstMate's harness scripts run under Git Bash.
 
-Open the folder, **right-click PowerShell → Run as administrator**, then:
+Download this repo (green **Code** button → **Download ZIP**), unzip, open
+PowerShell in the folder:
 
 ```powershell
 Set-ExecutionPolicy -Scope Process Bypass
-.\install.ps1
+.\install.ps1 -Mode native
 ```
 
-Installs WSL Ubuntu, WezTerm, and the font. **Restart if it asks.** Then open
-**Ubuntu** from the Start menu once and pick a username and password.
+No Administrator needed, no restart. One honest caveat: FirstMate upstream
+supports macOS/Linux; the native-Windows path works (Git Bash + the Windows
+Herdr backend) but you are ahead of upstream's official support. The WSL mode
+below is the conservative choice.
 
-> The password is new, just for Linux. Nothing appears while you type it. That
-> is normal.
+### Windows, WSL
 
-### 2. Linux
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+.\install.ps1 -Mode wsl
+```
 
-`install.ps1` prints the exact line to run. It looks like:
+Installs WSL Ubuntu, WezTerm, and the font (needs Administrator only if WSL
+itself is missing). **Restart if it asks**, open **Ubuntu** once to pick a
+username and password, then run the one line it printed:
 
 ```bash
-bash '/mnt/c/Users/YOU/Downloads/kunfig/install.sh'
+bash '/mnt/c/Users/YOU/Downloads/kunfig/install/wsl.sh'
 ```
 
-It asks for that password once, then installs everything else on its own.
+### Linux or macOS
 
-### 3. Open WezTerm
+```bash
+bash install.sh
+```
 
-You land in Linux with the whole stack ready.
+Detects your platform and runs `install/linux.sh` (Debian/Ubuntu, apt) or
+`install/macos.sh` (Homebrew required). Linux gets WezTerm and the font
+installed too; macOS gets them via brew casks.
+
+### Then open WezTerm
 
 ```bash
 claude            # sign in to Claude Code
 firstmate         # launch Herdr in the FirstMate workspace
-pi                # start Pi, from inside Herdr
+pi                # start Pi, from inside Herdr (approve trust, /login)
 ```
 
 ---
@@ -85,11 +104,15 @@ pi                # start Pi, from inside Herdr
 ## Did it work?
 
 ```bash
-~/.kunfig/verify.sh
+~/.kunfig/verify.sh        # WSL / Linux / macOS
 ```
 
-Checks all 25 requirements and tells you exactly what is missing. `install.sh`
-runs it for you at the end.
+```powershell
+& "$env:USERPROFILE\.kunfig\verify.ps1"   # native Windows
+```
+
+Checks every requirement and tells you exactly what is missing. The installers
+run it for you at the end.
 
 ---
 
@@ -238,9 +261,13 @@ run a secondmate with its own workspace.
 
 ## Changing your config
 
-The real files live in `~/.kunfig/home/`, symlinked into your home directory,
-the same trick `mkOutOfStoreSymlink` does in Kun's `home.nix`. Edit them and the
-change is live. No rebuild step.
+On WSL, Linux, and macOS the real files live in `~/.kunfig/home/`, symlinked
+into your home directory - the same trick `mkOutOfStoreSymlink` does in Kun's
+`home.nix`. Edit them and the change is live. No rebuild step.
+
+On native Windows everything is a **copy**, not a symlink (Windows symlinks
+need Developer Mode): edit in `~\.kunfig` and re-run
+`install\windows.ps1` to re-apply.
 
 | You edit | It changes |
 |---|---|
@@ -248,8 +275,9 @@ change is live. No rebuild step.
 | `home/.config/herdr/config.toml` | Herdr keybindings |
 | `home/.claude/settings.json` | Claude Code theme and statusline |
 | `home/AGENTS.md` | agent policy for Claude, Codex, **and** opencode at once |
-| `home/.zshrc` | your shell (copy, not symlink - re-run `install.sh`) |
-| `windows/.wezterm.lua` | terminal (copy - re-run `install.ps1`) |
+| `home/.zshrc` | your shell on WSL/Linux/macOS (copy - re-run the installer) |
+| `windows/Microsoft.PowerShell_profile.ps1` | your shell on native Windows (copy - re-run) |
+| `windows/.wezterm.lua` | terminal on Windows, both modes (copy - re-run) |
 | `firstmate/patches/` | the jcode harness FirstMate gets (re-run `firstmate/apply-overlay.sh`) |
 | `firstmate/harness-registry/registry.json` | the harness adapter facts, and what the conformance suite checks |
 
@@ -259,31 +287,41 @@ change is live. No rebuild step.
 
 Deliberate choices, not oversights.
 
-- **No Nix, no Homebrew.** apt, nvm, and the upstream installers instead.
+- **No Nix.** apt/winget/Homebrew, nvm, and the upstream installers instead -
+  whatever each platform actually uses.
 - **`AGENTS.md` is adapted.** His engineering rules are kept. His personal
   writing-style rules are not. Edit it to taste.
 - **No `cc` / `co` aliases.** In Kun's setup those are
   `claude --dangerously-skip-permissions` and `codex --full-auto`, which let an
   agent run any command unattended. `home/.zshrc` shows where to add them if you
   decide you want that.
-- **Acrylic instead of opacity.** Kun's frosted background comes from
-  `macos_window_background_blur`, which Windows does not have. Copying the
-  opacity alone just makes the window see-through, so this uses the Windows 11
-  Acrylic backdrop, which is the actual equivalent.
-- **Code belongs on the Linux filesystem, not `/mnt/c`.** Working off the
-  Windows drive from WSL is slow, breaks file permissions, and breaks file
+- **Flat opacity instead of blur on Windows.** Kun's frosted background comes
+  from `macos_window_background_blur`. Windows 11's equivalent is the Acrylic
+  backdrop, but DWM swaps Acrylic to a washed-out flat render whenever the
+  window loses focus (wezterm/wezterm#6979) with no override, so the Windows
+  config uses plain opacity: less pretty, always legible. macOS keeps the real
+  blur.
+- **On WSL, code belongs on the Linux filesystem, not `/mnt/c`.** Working off
+  the Windows drive from WSL is slow, breaks file permissions, and breaks file
   watchers. Clone into `~/kun-agent-workspace/projects/` rather than pointing
-  agents at a folder in `C:\Users\...`.
+  agents at a folder in `C:\Users\...`. (On native Windows this concern
+  disappears - everything is on `C:` by definition.)
 
 ---
 
 ## Before you run it
 
-`install.sh` pipes seven installers from the network into a shell: nvm,
-starship.rs, claude.ai, opencode.ai, herdr.dev, and two of Kun's install
-scripts. That is how those tools ship, but it is a real decision, and four of
-them are one person's personal projects. The script is short and commented -
-read it first if you want to know exactly what runs.
+Every installer here pipes vendor install scripts from the network into a
+shell: nvm, starship.rs, claude.ai, opencode.ai, herdr.dev, and Kun's own
+treehouse and no-mistakes scripts (the PowerShell path uses their `.ps1`
+equivalents). That is how those tools ship, but it is a real decision, and
+several of them are one person's personal projects. The scripts are short and
+commented - read them first if you want to know exactly what runs.
+
+On Windows, No Mistakes registers a per-user Task Scheduler entry for its
+daemon, and some Windows Defender versions have flagged its unsigned Go binary
+as a false positive - if `no-mistakes` disappears after install, check
+Defender's protection history before assuming the installer failed.
 
 ---
 

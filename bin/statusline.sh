@@ -22,12 +22,19 @@ ctx="$(printf '%s' "$input" | jq -r '.context_window.used_percentage // empty' 2
 out="${model:-}"
 [ -n "$ctx" ] && out="$out | ctx $(printf '%.0f' "$ctx")%"
 
-# Detach with setsid so the refresher survives this script exiting - a plain
-# background job gets SIGHUP'd the moment the status line returns.
+# Detach the refresher so it survives this script exiting - a plain
+# background job gets SIGHUP'd the moment the status line returns. setsid is
+# the clean way on Linux/macOS; Git Bash (MSYS) does not ship setsid, so fall
+# back to nohup there, which detaches from the terminal well enough for a
+# short-lived refresher.
 age=$MAX_AGE
 [ -f "$CACHE" ] && age=$(( $(date +%s) - $(stat -c %Y "$CACHE" 2>/dev/null || echo 0) ))
 if [ "$age" -ge "$MAX_AGE" ] && [ -x "$HERE/quota-refresh.sh" ]; then
-  setsid "$HERE/quota-refresh.sh" >/dev/null 2>&1 < /dev/null &
+  if command -v setsid >/dev/null 2>&1; then
+    setsid "$HERE/quota-refresh.sh" >/dev/null 2>&1 < /dev/null &
+  else
+    nohup "$HERE/quota-refresh.sh" >/dev/null 2>&1 < /dev/null &
+  fi
 fi
 
 # One group per provider, so two "wk" numbers cannot be confused for each

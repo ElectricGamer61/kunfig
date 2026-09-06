@@ -1,26 +1,34 @@
-# kunfig - zsh configuration
-# The live ~/.zshrc is a copy of this file. Edit here, then re-run install.sh,
-# or just edit ~/.zshrc directly if you prefer.
+# kunfig - zsh configuration (WSL, Linux, and macOS)
+# The live ~/.zshrc is a copy of this file. Edit here, then re-run the
+# installer, or just edit ~/.zshrc directly if you prefer.
 
 export PATH="$HOME/.local/bin:$HOME/.opencode/bin:$PATH"
 export EDITOR=nvim
 
-# WSL has no native browser. wslview hands URLs to the Windows default
-# browser, which is what OAuth logins (codex, gh, herdr) need to complete.
-export BROWSER="$HOME/.local/bin/wslview"
+# WSL only: WSL has no native browser. wslview hands URLs to the Windows
+# default browser, which is what OAuth logins (codex, gh, herdr) need to
+# complete. Linux and macOS open browsers natively, so the guard skips it.
+[ -x "$HOME/.local/bin/wslview" ] && export BROWSER="$HOME/.local/bin/wslview"
 
 export NVM_DIR="$HOME/.nvm"
 [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
 
 # Ghost text from your history. Ctrl+F accepts the suggestion.
-[ -f /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh ] && \
-  . /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh
+# (apt path first, then Homebrew's.)
+for f in /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh \
+         /opt/homebrew/share/zsh-autosuggestions/zsh-autosuggestions.zsh \
+         /usr/local/share/zsh-autosuggestions/zsh-autosuggestions.zsh; do
+  [ -f "$f" ] && . "$f" && break
+done
 bindkey '^f' autosuggest-accept
 
 # Commands turn green when they resolve to something real. Sourced last on
 # purpose - this plugin has to wrap everything defined before it.
-[ -f /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh ] && \
-  . /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
+for f in /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh \
+         /opt/homebrew/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh \
+         /usr/local/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh; do
+  [ -f "$f" ] && . "$f" && break
+done
 
 # git
 alias ..="cd .."
@@ -33,7 +41,7 @@ alias lg="lazygit"
 # workflow
 alias firstmate="cd ~/kun-agent-workspace && herdr"
 alias fm="cd ~/kun-agent-workspace"
-alias projects="cd ~/projects"
+alias projects="cd ~/kun-agent-workspace/projects"
 alias kunfig="cd ~/.kunfig"
 
 # Kun's dotfiles also alias `cc` to `claude --dangerously-skip-permissions` and

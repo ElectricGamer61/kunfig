@@ -1,25 +1,25 @@
 # Upstream sources
 
-Everything `install.sh` and `install.ps1` fetch, and where it comes from.
-This repo vendors configuration only. Every tool is downloaded from its own
-upstream at install time, so you get current versions rather than whatever was
-current when this was written.
+Everything the installers fetch, and where it comes from. This repo vendors
+configuration only. Every tool is downloaded from its own upstream at install
+time, so you get current versions rather than whatever was current when this
+was written.
 
 ## Piped into a shell
 
-These are fetched over the network and executed. Four of them are one person's
-personal projects. Read `install.sh` if you want to see exactly where each one
-is called.
+These are fetched over the network and executed. Several are one person's
+personal projects. Read the installer for your platform if you want to see
+exactly where each one is called.
 
-| Tool | Source |
-|---|---|
-| nvm | `raw.githubusercontent.com/nvm-sh/nvm` (pinned to v0.40.1) |
-| Starship | `starship.rs/install.sh` |
-| Claude Code | `claude.ai/install.sh` (Anthropic) |
-| OpenCode | `opencode.ai/install` |
-| Herdr | `herdr.dev/install.sh` |
-| Treehouse | `kunchenguid.github.io/treehouse/install.sh` |
-| No Mistakes | `raw.githubusercontent.com/kunchenguid/no-mistakes` |
+| Tool | POSIX source | Native Windows source |
+|---|---|---|
+| nvm | `raw.githubusercontent.com/nvm-sh/nvm` (pinned to v0.40.1) | - (winget `OpenJS.NodeJS.LTS` instead) |
+| Starship | `starship.rs/install.sh` | winget `Starship.Starship` |
+| Claude Code | `claude.ai/install.sh` (Anthropic) | npm `@anthropic-ai/claude-code` |
+| OpenCode | `opencode.ai/install` | npm `opencode-ai` |
+| Herdr | `herdr.dev/install.sh` | `herdr.dev/install.ps1` (Windows GA since v0.8.2) |
+| Treehouse | `kunchenguid.github.io/treehouse/install.sh` | `kunchenguid.github.io/treehouse/install.ps1` |
+| No Mistakes | `raw.githubusercontent.com/kunchenguid/no-mistakes` (`docs/install.sh`) | same repo, `docs/install.ps1` (registers a per-user Task Scheduler daemon) |
 
 ## Cloned with git
 
@@ -38,16 +38,19 @@ verified against.
 
 ## npm, installed globally
 
-Installed with `--ignore-scripts`. If a package needs its postinstall to produce
-a working binary, `install.sh` retries that one package with scripts enabled and
-prints a warning, rather than leaving a broken command behind.
+On POSIX platforms, installed with `--ignore-scripts`. If a package needs its
+postinstall to produce a working binary, the installer retries that one package
+with scripts enabled and prints a warning, rather than leaving a broken command
+behind.
 
 - `@earendil-works/pi-coding-agent`
+- `gnhf`
 - `gh-axi`
 - `chrome-devtools-axi`
 - `lavish-axi`
 - `tasks-axi`
 - `quota-axi`
+- native Windows also: `opencode-ai`, `@anthropic-ai/claude-code`
 
 ## apt
 
@@ -58,13 +61,21 @@ prints a warning, rather than leaving a broken command behind.
 `lazygit` is not in every Ubuntu release. If apt does not have it, `install.sh`
 pulls the upstream release tarball into `~/.local/bin` instead.
 
-## Windows
+## Windows (both modes)
 
 | Thing | Source |
 |---|---|
-| WSL + Ubuntu | `wsl --install -d Ubuntu` |
+| WSL + Ubuntu (WSL mode only) | `wsl --install -d Ubuntu` |
 | WezTerm | winget, `wez.wezterm` |
 | Hack Nerd Font | `ryanoasis/nerd-fonts` latest release |
+| Git for Windows (native mode; provides Git Bash) | winget, `Git.Git` |
+| PowerShell 7, Python 3.13, gh, jq, ripgrep, fd, fzf, lazygit, Neovim, Node LTS (native mode) | winget, each from its official package |
+
+## macOS
+
+Homebrew (required, not installed for you): `git gh jq ripgrep fd fzf lazygit
+neovim starship zsh-autosuggestions zsh-syntax-highlighting node`, plus casks
+`wezterm` and `font-hack-nerd-font`.
 
 ## Config files vendored in this repo
 
@@ -79,9 +90,11 @@ MIT No Attribution:
 
 Written for this repo:
 
-- `home/.zshrc` - his `home.nix` zsh block, translated out of Nix
+- `home/.zshrc` - his `home.nix` zsh block, translated out of Nix (WSL, Linux, macOS)
 - `home/.config/starship.toml` - his `home.nix` starship block, same
-- `windows/.wezterm.lua` - his `wezterm.lua`, ported to Windows
+- `windows/.wezterm.lua` - his `wezterm.lua`, ported to Windows (both modes)
+- `windows/Microsoft.PowerShell_profile.ps1` - the `.zshrc`, translated to
+  PowerShell 7 + PSReadLine for native Windows
 
 ## Other repos in his ecosystem
 
