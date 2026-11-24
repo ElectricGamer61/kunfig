@@ -188,14 +188,6 @@ Set-Content (Join-Path $FM "config\backend")      "herdr" -Encoding ascii
 Set-Content (Join-Path $FM "config\crew-harness") "pi"    -Encoding ascii
 Write-Host "    backend: herdr, crew harness: pi"
 
-Step "FirstMate jcode harness overlay"
-# Shipped as a patch series (no write access to kunchenguid/firstmate);
-# apply-overlay.sh replays it onto the clone. Pure git, runs under Git Bash.
-& $gitBash -lc "cd ~/.kunfig 2>/dev/null || cd '$($Dotfiles -replace '\\','/')'; bash firstmate/apply-overlay.sh '$($FM -replace '\\','/')'"
-if ($LASTEXITCODE -ne 0) {
-    Warn "jcode is not installed as a FirstMate harness. FirstMate itself is fine; see $Dotfiles\firstmate\README.md."
-}
-
 # ---------------------------------------------------------------------------
 Step "Configs"
 # Windows symlinks need Developer Mode, so configs are copies, not links.

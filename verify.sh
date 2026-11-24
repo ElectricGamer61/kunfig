@@ -74,15 +74,6 @@ echo "== FirstMate =="
 [ "$(cat "$FM/config/backend" 2>/dev/null)" = "herdr" ] && ok "backend: herdr" || bad "backend is not herdr"
 [ "$(cat "$FM/config/crew-harness" 2>/dev/null)" = "pi" ] && ok "crew harness: pi" || bad "crew harness is not pi"
 
-# The jcode overlay is additive: FirstMate works without it, so a missing
-# overlay is a NOTE, not a failure. A half-applied one would be a failure, and
-# apply-overlay.sh cannot leave that state behind.
-if [ -f "$FM/bin/fm-jcode-lifecycle-hook.sh" ]; then
-  ok "jcode harness overlay on $(git -C "$FM" symbolic-ref --short HEAD 2>/dev/null || echo 'a detached HEAD')"
-else
-  note "jcode is not installed as a FirstMate harness. Re-run: $DOTFILES/firstmate/apply-overlay.sh"
-fi
-
 echo
 echo "== GitHub =="
 # Not a failure. The stack installs and runs fine unauthenticated; signing in

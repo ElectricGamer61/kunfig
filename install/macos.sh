@@ -126,10 +126,6 @@ mkdir -p "$FM/config"
 printf 'herdr\n' > "$FM/config/backend"
 printf 'pi\n'    > "$FM/config/crew-harness"
 
-log "FirstMate jcode harness"
-bash "$DOTFILES/firstmate/apply-overlay.sh" "$FM" \
-  || warn "jcode is not installed as a FirstMate harness. FirstMate itself is fine; see $DOTFILES/firstmate/README.md."
-
 # ---------------------------------------------------------------------------
 backup() {
   if [ -e "$1" ] || [ -L "$1" ]; then

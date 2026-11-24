@@ -27,14 +27,8 @@ exactly where each one is called.
 |---|---|---|
 | FirstMate | `kunchenguid/firstmate` | `~/kun-agent-workspace` |
 
-FirstMate is the one clone this repo modifies after fetching it.
-`firstmate/apply-overlay.sh` rebuilds a `kunfig/jcode-harness` branch from
-`origin/main` and replays `firstmate/patches/` onto it, adding jcode as a
-verified harness. Upstream is never written to; the branch is local. A series
-that no longer applies leaves FirstMate on plain `main` and says so, rather than
-half-patching it. `firstmate/README.md` owns the full contract and the refresh
-procedure; `firstmate/patches/BASE` records the upstream commit it was last
-verified against.
+FirstMate is cloned directly from `kunchenguid/firstmate` and kept on its
+normal upstream branch. This setup does not patch or fork the FirstMate clone.
 
 ## npm, installed globally
 

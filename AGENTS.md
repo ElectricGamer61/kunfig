@@ -14,13 +14,9 @@ third-party thing the installers fetch.
 
 - **`install.sh` must stay re-runnable.** Every step checks before it installs
   and backs up anything it replaces. Preserve that when adding steps.
-- **FirstMate is the one clone this repo modifies.** `firstmate/apply-overlay.sh`
-  rebuilds a local `kunfig/jcode-harness` branch on the FirstMate checkout and
-  replays `firstmate/patches/` onto it. It owns the update, so **do not put a
-  `git pull` back into `install.sh`'s FirstMate step** - after the first install
-  that checkout is not on a tracking branch. `firstmate/README.md` owns the full
-  contract, why it is a replayed series rather than vendored file copies, and
-  the refresh procedure for when upstream drifts.
+- **FirstMate is the one clone this repo installs from upstream.** Keep the
+  install step re-runnable and leave the checkout on its normal upstream branch
+  so future installs receive the current official FirstMate version.
 - **Line endings are load-bearing.** `.gitattributes` pins `*.sh` and `*.patch`
   to LF; a CRLF shell script fails with `bad interpreter: /bin/bash^M` and a
   CRLF patch is rejected by `git am`.

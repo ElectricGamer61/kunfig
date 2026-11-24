@@ -33,10 +33,8 @@ WezTerm  (rose-pine, Hack Nerd Font)
             └── AXI tools
 ```
 
-FirstMate is cloned from upstream, then patched: `firstmate/` adds **jcode** as a
-verified harness, for crewmates and for FirstMate itself. See
-[`firstmate/README.md`](firstmate/README.md) for how that lands on every install
-and what to do when upstream moves under it.
+FirstMate is cloned directly from the official upstream repository, so the
+setup stays on the supported upstream version without a local overlay.
 
 Plus the shell Kun actually works in: **zsh** with autosuggestions and syntax
 highlighting (on native Windows: **PowerShell 7** with PSReadLine predictions,
@@ -278,8 +276,6 @@ need Developer Mode): edit in `~\.kunfig` and re-run
 | `home/.zshrc` | your shell on WSL/Linux/macOS (copy - re-run the installer) |
 | `windows/Microsoft.PowerShell_profile.ps1` | your shell on native Windows (copy - re-run) |
 | `windows/.wezterm.lua` | terminal on Windows, both modes (copy - re-run) |
-| `firstmate/patches/` | the jcode harness FirstMate gets (re-run `firstmate/apply-overlay.sh`) |
-| `firstmate/harness-registry/registry.json` | the harness adapter facts, and what the conformance suite checks |
 
 ---
 

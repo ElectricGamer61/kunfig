@@ -75,12 +75,6 @@ if ("$backend".Trim() -eq "herdr") { Ok "backend: herdr" } else { Bad "backend i
 if ("$crew".Trim() -eq "pi")       { Ok "crew harness: pi" } else { Bad "crew harness is '$crew', expected pi" }
 if (Test-Path (Join-Path $FM "projects")) { Ok "projects\" } else { Bad "missing $FM\projects" }
 
-if (Test-Path (Join-Path $FM "bin\fm-jcode-lifecycle-hook.sh")) {
-    Ok "jcode harness overlay applied"
-} else {
-    Note "jcode is not installed as a FirstMate harness. Re-run: bash $Dotfiles\firstmate\apply-overlay.sh"
-}
-
 ""
 "== GitHub =="
 $auth = gh auth status 2>&1
