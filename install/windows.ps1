@@ -78,8 +78,8 @@ if ((Resolve-Path $Repo).Path -ne (Join-Path $env:USERPROFILE ".kunfig")) {
 
 # ---------------------------------------------------------------------------
 Step "CLI toolchain (winget)"
-# node LTS, gh, jq, ripgrep, fd, fzf, lazygit, neovim, PowerShell 7, starship,
-# python (for bin/quota). Each is a no-op when already present.
+# node LTS, gh, jq, ripgrep, fd, fzf, lazygit, neovim, PowerShell 7, starship.
+# Each is a no-op when already present.
 # Refresh PATH from the registry first so tools installed by an earlier run
 # (or earlier today) are seen even though this session predates them.
 $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" +
@@ -94,8 +94,7 @@ $tools = @(
     @("lazygit",  "JesseDuffield.lazygit"),
     @("nvim",     "Neovim.Neovim"),
     @("pwsh",     "Microsoft.PowerShell"),
-    @("starship", "Starship.Starship"),
-    @("python",   "Python.Python.3.13")
+    @("starship", "Starship.Starship")
 )
 foreach ($t in $tools) {
     $cmd, $id = $t
@@ -186,7 +185,9 @@ if (Test-Path (Join-Path $FM ".git")) {
 New-Item -ItemType Directory -Force (Join-Path $FM "config")   | Out-Null
 New-Item -ItemType Directory -Force (Join-Path $FM "projects") | Out-Null
 # Defaults only: a re-run must not reset a backend or harness you chose since.
-foreach ($pair in @(@("backend", "herdr"), @("crew-harness", "pi"))) {
+# Crewmates default to Claude Code, which uses a Claude subscription the
+# compliant way. Claude reached through Pi is billed as extra usage instead.
+foreach ($pair in @(@("backend", "herdr"), @("crew-harness", "claude"))) {
     $file = Join-Path $FM "config\$($pair[0])"
     if (-not (Test-Path $file) -or -not (Get-Content $file -ErrorAction SilentlyContinue)) {
         Set-Content $file $pair[1] -Encoding ascii
@@ -259,17 +260,14 @@ foreach ($dest in @(
 
 # ---------------------------------------------------------------------------
 Step "Commands"
-# quota-axi is shaped for agents; `quota` prints the same data for a human.
-# bin/quota is python; a .cmd shim makes it callable from any Windows shell.
-$localBin = Join-Path $env:USERPROFILE ".local\bin"
-New-Item -ItemType Directory -Force $localBin | Out-Null
-Set-Content (Join-Path $localBin "quota.cmd") "@python `"%USERPROFILE%\.kunfig\bin\quota`" %*" -Encoding ascii
-$userPath = [Environment]::GetEnvironmentVariable("Path", "User")
-if ($userPath -notlike "*$localBin*") {
-    [Environment]::SetEnvironmentVariable("Path", "$userPath;$localBin", "User")
-    Write-Host "    added $localBin to user PATH"
+# An older kunfig installed a python-backed quota.cmd here. `quota` is now a
+# profile function for `quota-axi --tui`, so remove the stale shim if present.
+$oldShim = Join-Path $env:USERPROFILE ".local\bin\quota.cmd"
+if ((Test-Path $oldShim) -and ((Get-Content $oldShim -Raw) -like "*kunfig*")) {
+    Remove-Item $oldShim -Force
+    Write-Host "    removed old quota.cmd shim"
 }
-Write-Host "    quota"
+Write-Host "    quota -> quota-axi --tui (PowerShell profile)"
 
 # ---------------------------------------------------------------------------
 Step "Agent integrations"
@@ -310,7 +308,7 @@ Write-Host @"
   Next:
     claude            sign in to Claude Code
     firstmate         launch Herdr in the FirstMate workspace
-    pi                start Pi (run this inside Herdr; approve trust + /login)
+    claude            run it again inside Herdr: it becomes the first mate
 
   Your config lives in $Dotfiles. Edit it there, re-run this script to apply.
   Nothing has touched your GitHub account. When you want your repos local,

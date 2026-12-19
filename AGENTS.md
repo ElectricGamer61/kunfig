@@ -25,8 +25,8 @@ When asked to set this machine up from kunfig:
 3. The installer runs `verify.sh` (`verify.ps1` on Windows) at the end. Fix any
    `FAIL`/`MISS` line before reporting done; `NOTE` lines are optional.
 4. Hand these to the human - they are sign-ins and trust decisions by design:
-   `gh auth login`, signing in to `claude`, opening Infinitary and choosing
-   providers, and Pi's first launch (approve trust, then `/login`).
+   `gh auth login`, signing in to `claude`, and on macOS opening Infinitary
+   and choosing providers. Pi, if used, also asks for trust and `/login`.
 
 Projects are not part of this repo (it is public). On a new device, ask
 FirstMate or Infinitary to clone them from GitHub. Repos with no remote must be
@@ -44,8 +44,11 @@ copied from the old machine by hand.
   upstream change when this repo tried it.
 - **This repo is public.** Configs are symlinked into it on macOS/Linux/WSL, so
   tools write runtime files back into the tree. `.gitignore` excludes herdr
-  logs/sessions and Pi's auth, Calm state, and herdr hook; extend it before
-  linking anything new. Never commit personal data (projects, notes, ideas).
+  logs/sessions and Pi's auth, Calm state, and herdr hook. Never link a
+  *tracked* file that tools write machine-specific data into - that is why
+  `~/.claude/settings.json` is merged with `jq`, not linked (herdr and the AXI
+  tools add hooks with absolute home paths). Never commit personal data
+  (projects, notes, ideas), and never `git add -A` inside `~/.kunfig`.
 - **Native Windows copies instead of linking** (symlinks need Developer Mode),
   and the Claude desktop app's sandbox can redirect AppData writes - check real
   paths from outside it (e.g. via WSL `/mnt/c/...`) before trusting a result.

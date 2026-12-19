@@ -31,6 +31,7 @@ function firstmate { Set-Location "$HOME\kun-agent-workspace"; herdr }
 function fm        { Set-Location "$HOME\kun-agent-workspace" }
 function projects  { Set-Location "$HOME\kun-agent-workspace\projects" }
 function kunfig    { Set-Location "$HOME\.kunfig" }
+function quota     { quota-axi --tui @args }   # live subscription quota, q to quit
 
 # Kun's dotfiles also alias `cc` to `claude --dangerously-skip-permissions` and
 # `co` to `codex --full-auto`. Left out on purpose: they let an agent run any

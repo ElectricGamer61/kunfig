@@ -26,10 +26,10 @@ Infinitary  (macOS - Kun's desktop harness: one first mate, results as cards)
 WezTerm  (rose-pine, Hack Nerd Font)
 └── your shell  (zsh + starship, or PowerShell 7 + starship on native Windows)
     └── Herdr
-        └── Pi running as FirstMate  (Kun's Pi config: theme, Calm mode)
-            ├── Pi crewmates
+        └── Claude Code running as FirstMate
+            ├── Claude Code crewmates  (default; Pi, Codex, OpenCode also work)
+            ├── Pi  (for non-Claude models; Kun's theme and Calm mode)
             ├── OpenCode
-            ├── Claude Code
             ├── Treehouse worktrees
             ├── No Mistakes
             ├── gnhf  (overnight loops)
@@ -39,6 +39,14 @@ WezTerm  (rose-pine, Hack Nerd Font)
 ```
 
 FirstMate is cloned from upstream and left unmodified.
+
+**Why Claude Code and not Pi for the crew:** logging in to Claude *through Pi*
+bills your Claude usage as extra usage rather than drawing from your
+subscription. Claude Code (and Infinitary, which uses the Claude Agent SDK)
+uses the subscription the compliant way. That is Kun's own split: Claude
+through Claude Code, Pi for every other model. Change it any time in
+`~/kun-agent-workspace/config/crew-harness`; re-running the installer keeps
+your choice.
 
 Plus the shell Kun actually works in: **zsh** with autosuggestions and syntax
 highlighting (on native Windows: **PowerShell 7** with PSReadLine predictions,
@@ -115,8 +123,12 @@ The repo's `AGENTS.md` tells it how, including which steps to hand back to you
 ```bash
 claude            # sign in to Claude Code
 firstmate         # launch Herdr in the FirstMate workspace
-pi                # start Pi, from inside Herdr (approve trust, /login)
+claude            # run it again inside Herdr: it becomes the first mate
+quota             # live view of how much subscription you have left
 ```
+
+On macOS you can skip the terminal entirely: open **Infinitary**, choose your
+AI providers, and talk to its first mate there.
 
 ---
 
@@ -220,10 +232,14 @@ usually why.
 
 ### Running it while away
 
-[`docs/AWAY.md`](docs/AWAY.md) covers driving the fleet from a phone: push
-notifications to your phone with ntfy, reaching the machine from any network
-with Tailscale and Termius, and `/afk` so routine events stop interrupting you.
-It includes a pre-departure checklist.
+With Infinitary, use its [iPhone and iPad app](https://apps.apple.com/app/infinitary/id6838484382):
+it reaches your machines over your own private network, with nothing else to
+set up.
+
+For the terminal route, [`docs/AWAY.md`](docs/AWAY.md) covers driving the fleet
+from a phone: push notifications with ntfy, reaching the machine from any
+network with Tailscale and Termius, and `/afk` so routine events stop
+interrupting you. It includes a pre-departure checklist.
 
 ---
 
@@ -267,14 +283,8 @@ gh auth login
 clone my repo <name> and give me a tour. don't change anything.
 ```
 
-To see what is currently checked out:
-
-```bash
-~/.kunfig/scripts/project-inventory.sh
-```
-
-Set `PROJECTS_DIR` to point the inventory somewhere else, or `FM_HOME` if you
-run a secondmate with its own workspace.
+To see what is checked out and where each project stands, ask FirstMate for
+`/bearings`.
 
 ---
 
@@ -293,7 +303,7 @@ need Developer Mode): edit in `~\.kunfig` and re-run
 | `home/.config/wezterm/wezterm.lua` | terminal on macOS/Linux (Kun's, with blur and dim-unfocused) |
 | `home/.config/herdr/config.toml` | Herdr keybindings |
 | `home/.pi/agent/` | Pi theme, Calm extension, settings, model overrides |
-| `home/.claude/settings.json` | Claude Code theme and statusline |
+| `home/.claude/settings.json` | Claude Code theme and statusline (merged into your real settings, not linked - re-run the installer) |
 | `home/AGENTS.md` | agent policy for Claude, Codex, **and** opencode at once |
 | `home/.zshrc` | your shell on WSL/Linux/macOS (copy - re-run the installer) |
 | `windows/Microsoft.PowerShell_profile.ps1` | your shell on native Windows (copy - re-run) |
@@ -312,8 +322,8 @@ Deliberate choices, not oversights.
   whatever each platform actually uses.
 - **LazyVim instead of Kun's hand-rolled Neovim config.** Batteries included
   (LSP, completion, treesitter) rather than his deliberately minimal setup.
-- **`AGENTS.md` is adapted.** His engineering rules are kept. His personal
-  writing-style rules are not. Edit it to taste.
+- **Claude Code runs the crew by default, not Pi.** See "Why Claude Code and
+  not Pi" above; Pi is still installed for non-Claude models.
 - **No `cc` / `co` aliases.** In Kun's setup those are
   `claude --dangerously-skip-permissions` and `codex --full-auto`, which let an
   agent run any command unattended. `home/.zshrc` shows where to add them if you

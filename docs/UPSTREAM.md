@@ -67,7 +67,7 @@ pulls the upstream release tarball into `~/.local/bin` instead.
 | WezTerm | winget, `wez.wezterm` |
 | Hack Nerd Font | `ryanoasis/nerd-fonts` latest release |
 | Git for Windows (native mode; provides Git Bash) | winget, `Git.Git` |
-| PowerShell 7, Python 3.13, gh, jq, ripgrep, fd, fzf, lazygit, Neovim, Node LTS (native mode) | winget, each from its official package |
+| PowerShell 7, gh, jq, ripgrep, fd, fzf, lazygit, Neovim, Node LTS (native mode) | winget, each from its official package |
 
 ## macOS
 
@@ -88,8 +88,8 @@ MIT No Attribution:
   theme, the Calm extension, and the terminal status title extension
 - `home/.claude/settings.json` - adapted; the statusline runs
   `bin/statusline.sh` (model, context, quota) instead of his inline one-liner
-- `home/AGENTS.md` - adapted; his engineering rules kept, personal
-  writing-style rules dropped
+- `home/AGENTS.md` - unmodified; the global agent policy for Claude, Codex,
+  and opencode
 
 To refresh any of these, compare against the same path in his repo; the files
 change rarely, but his Pi config did grow after kunfig first vendored his setup.

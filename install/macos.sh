@@ -154,16 +154,21 @@ else
 fi
 mkdir -p "$FM/config" "$FM/projects"
 # Defaults only: a re-run must not reset a backend or harness you chose since.
+# Crewmates default to Claude Code, which uses a Claude subscription the
+# compliant way. Claude reached through Pi is billed as extra usage instead.
 [ -s "$FM/config/backend" ]      || printf 'herdr\n' > "$FM/config/backend"
-[ -s "$FM/config/crew-harness" ] || printf 'pi\n'    > "$FM/config/crew-harness"
+[ -s "$FM/config/crew-harness" ] || printf 'claude\n' > "$FM/config/crew-harness"
 echo "    backend: $(cat "$FM/config/backend"), crew harness: $(cat "$FM/config/crew-harness")"
 
 # ---------------------------------------------------------------------------
 log "Commands"
 mkdir -p "$HOME/.local/bin"
-ln -sfn "$DOTFILES/bin/quota" "$HOME/.local/bin/quota"
-chmod +x "$DOTFILES/bin/"*.sh "$DOTFILES/bin/quota" 2>/dev/null || true
-echo "    quota"
+# An older kunfig linked a `quota` script here. It is now a shell alias for
+# `quota-axi --tui`, so drop the dangling link if one is left.
+[ -L "$HOME/.local/bin/quota" ] && rm -f "$HOME/.local/bin/quota"
+# bin/statusline.sh drives Claude Code's status line; keep it executable.
+chmod +x "$DOTFILES/bin/"*.sh 2>/dev/null || true
+echo "    statusline"
 
 log "Linking configs"
 # Real files stay in $DOTFILES and $HOME points at them, so editing the repo
@@ -172,7 +177,20 @@ link "$DOTFILES/home/.config/wezterm"       "$HOME/.config/wezterm"
 # A ~/.wezterm.lua competes with ~/.config/wezterm; move it aside.
 [ -f "$HOME/.wezterm.lua" ] && [ ! -L "$HOME/.wezterm.lua" ] && backup "$HOME/.wezterm.lua"
 link "$DOTFILES/home/.config/herdr"         "$HOME/.config/herdr"
-link "$DOTFILES/home/.claude/settings.json" "$HOME/.claude/settings.json"
+# Claude settings are merged, not linked: herdr and the AXI tools write
+# machine-specific hooks into this file, and a link would put those into this
+# public repo. Each run merges the repo's theme and statusline over what is
+# there, keeping the tools' hooks.
+SETTINGS="$HOME/.claude/settings.json"
+if [ -L "$SETTINGS" ]; then
+  # An older kunfig linked it into the repo: keep its hooks as a real file,
+  # then restore the repo's tracked copy to its clean state.
+  cp "$SETTINGS" "$SETTINGS.tmp" && rm "$SETTINGS" && mv "$SETTINGS.tmp" "$SETTINGS"
+  git -C "$DOTFILES" checkout -- home/.claude/settings.json 2>/dev/null || true
+fi
+[ -s "$SETTINGS" ] || echo '{}' > "$SETTINGS"
+jq -s '.[0] * .[1]' "$SETTINGS" "$DOTFILES/home/.claude/settings.json" > "$SETTINGS.tmp" \
+  && mv "$SETTINGS.tmp" "$SETTINGS" && echo "    $SETTINGS (theme and statusline merged in)"
 link "$DOTFILES/home/.pi/agent/themes"        "$HOME/.pi/agent/themes"
 link "$DOTFILES/home/.pi/agent/extensions"    "$HOME/.pi/agent/extensions"
 link "$DOTFILES/home/.pi/agent/models.json"   "$HOME/.pi/agent/models.json"
@@ -197,8 +215,9 @@ fi
 
 # ---------------------------------------------------------------------------
 log "Agent integrations"
-# MUST run after the links above: these merge hook entries into files that
-# are now symlinks, so their edits land where the live config reads them.
+# MUST run after the config step above: Herdr writes Pi's hook into the linked
+# extensions dir (gitignored), and these hooks go into the real
+# ~/.claude/settings.json, which the next run's merge keeps.
 for i in pi opencode claude; do
   herdr integration install "$i" >/dev/null || warn "Herdr $i integration needs attention."
 done
@@ -242,7 +261,7 @@ $(printf '\033[1;32m  Done.\033[0m')
     claude            sign in to Claude Code (Infinitary uses this copy too)
     Infinitary        open it from Applications and pick your AI providers
     firstmate         or the terminal route: Herdr in the FirstMate workspace,
-                      then pi inside it (approve trust once, then /login)
+                      then claude inside it - it becomes the first mate
 
   Your config lives in $DOTFILES. Edit it there; the changes are live.
 

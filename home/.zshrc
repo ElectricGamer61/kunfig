@@ -43,6 +43,7 @@ alias firstmate="cd ~/kun-agent-workspace && herdr"
 alias fm="cd ~/kun-agent-workspace"
 alias projects="cd ~/kun-agent-workspace/projects"
 alias kunfig="cd ~/.kunfig"
+alias quota="quota-axi --tui"   # live subscription quota, q to quit
 
 # Kun's dotfiles also alias `cc` to `claude --dangerously-skip-permissions` and
 # `co` to `codex --full-auto`. They are left out here on purpose: they let an

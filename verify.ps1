@@ -26,7 +26,7 @@ foreach ($c in "pi","herdr","opencode","claude","treehouse","no-mistakes","gnhf"
 
 ""
 "== Shell and CLI =="
-foreach ($c in "git","gh","jq","node","npm","pwsh","starship","nvim","rg","fd","fzf","lazygit","python") { Check $c }
+foreach ($c in "git","gh","jq","node","npm","pwsh","starship","nvim","rg","fd","fzf","lazygit") { Check $c }
 
 ""
 "== Git Bash (FirstMate's harness scripts run under it) =="

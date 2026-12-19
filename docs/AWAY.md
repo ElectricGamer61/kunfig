@@ -1,5 +1,10 @@
 # Working while away
 
+> **Using Infinitary?** Skip this page. Its
+> [iPhone and iPad app](https://apps.apple.com/app/infinitary/id6838484382)
+> reaches your machines over your own private network with nothing to set up.
+> This guide is for the terminal route (FirstMate in Herdr).
+
 Running the fleet from a phone, from anywhere - a hotel, a plane, a queue for a
 ride. Three pieces, each solving a different half of the problem:
 
