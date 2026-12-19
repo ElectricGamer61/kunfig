@@ -1,10 +1,22 @@
 # Backups install.sh and install.ps1 create before replacing a config
 *.backup.*
 
-# Windows / OneDrive noise
+# Windows / OneDrive / macOS noise
 Thumbs.db
 desktop.ini
 :Zone.Identifier
+.DS_Store
+
+# Pi's agent dir is partly symlinked into this repo. Credentials, Calm's
+# runtime toggle, and the hook file herdr generates must never be committed -
+# this repo is public.
+/home/.pi/agent/auth.json
+/home/.pi/agent/**/*.backup
+/home/.pi/agent/calm
+/home/.pi/agent/extensions/herdr-agent-state.ts
+
+# no-mistakes local validation state
+.no-mistakes/
 
 # Herdr writes runtime state into its config directory, which is symlinked
 # into this repo. Logs contain machine paths and OAuth callback URLs from

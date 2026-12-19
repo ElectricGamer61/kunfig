@@ -6,8 +6,17 @@
 $env:EDITOR = "nvim"
 
 # Ghost text from your history. Ctrl+F accepts the suggestion, like Kun's zsh.
-Set-PSReadLineOption -PredictionSource History -PredictionViewStyle InlineView
-Set-PSReadLineKeyHandler -Chord Ctrl+f -Function AcceptSuggestion
+# Guarded: predictions need a real terminal, so this throws when the profile is
+# loaded with output redirected (scripts, captured sessions, CI). The shortcuts
+# below must still load in those sessions, so a failure here is not fatal.
+if ($Host.Name -eq "ConsoleHost") {
+    try {
+        Set-PSReadLineOption -PredictionSource History -PredictionViewStyle InlineView
+        Set-PSReadLineKeyHandler -Chord Ctrl+f -Function AcceptSuggestion
+    } catch {
+        # No virtual-terminal support in this host; plain editing still works.
+    }
+}
 
 # git
 function ..   { Set-Location .. }

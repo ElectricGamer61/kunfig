@@ -10,11 +10,6 @@
 #
 # Requires: winget (ships with Windows 11) and Git for Windows - FirstMate's
 # harness scripts run under Git Bash, which Git for Windows provides.
-#
-# Flags:
-#   -SkipNvim   keep your existing Neovim config instead of installing Kun's
-
-param([switch]$SkipNvim)
 
 # Not "Stop": npm, git, and the vendor installers write progress and warnings
 # to stderr, which Windows PowerShell 5.1 wraps in NativeCommandError - under
@@ -178,15 +173,26 @@ $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" +
 # ---------------------------------------------------------------------------
 Step "FirstMate"
 if (Test-Path (Join-Path $FM ".git")) {
-    Write-Host "    already at $FM"
+    # Stay on current upstream across re-runs, but never touch a checkout with
+    # local edits or local commits - fast-forward only.
+    if (-not (git -C $FM status --porcelain)) {
+        git -C $FM pull --ff-only -q
+        if ($LASTEXITCODE -eq 0) { Write-Host "    updated $FM to current upstream" }
+        else { Warn "Could not fast-forward FirstMate; leaving it as is." }
+    } else { Warn "FirstMate has local changes; leaving it alone." }
 } else {
     git clone https://github.com/kunchenguid/firstmate.git $FM 2>&1 | Select-Object -Last 1
 }
 New-Item -ItemType Directory -Force (Join-Path $FM "config")   | Out-Null
 New-Item -ItemType Directory -Force (Join-Path $FM "projects") | Out-Null
-Set-Content (Join-Path $FM "config\backend")      "herdr" -Encoding ascii
-Set-Content (Join-Path $FM "config\crew-harness") "pi"    -Encoding ascii
-Write-Host "    backend: herdr, crew harness: pi"
+# Defaults only: a re-run must not reset a backend or harness you chose since.
+foreach ($pair in @(@("backend", "herdr"), @("crew-harness", "pi"))) {
+    $file = Join-Path $FM "config\$($pair[0])"
+    if (-not (Test-Path $file) -or -not (Get-Content $file -ErrorAction SilentlyContinue)) {
+        Set-Content $file $pair[1] -Encoding ascii
+    }
+}
+Write-Host "    backend: $((Get-Content (Join-Path $FM 'config\backend')).Trim()), crew harness: $((Get-Content (Join-Path $FM 'config\crew-harness')).Trim())"
 
 # ---------------------------------------------------------------------------
 Step "Configs"
@@ -214,15 +220,28 @@ Backup-IfExists (Join-Path $psDir "Microsoft.PowerShell_profile.ps1")
 Copy-Item (Join-Path $Dotfiles "windows\Microsoft.PowerShell_profile.ps1") (Join-Path $psDir "Microsoft.PowerShell_profile.ps1") -Force
 Write-Host "    PowerShell profile"
 
-# neovim - Kun's config, unless you keep your own
-if ($SkipNvim) {
-    Write-Host "    nvim skipped (-SkipNvim)"
+# neovim - LazyVim starter, never over an existing config
+$nvimDir = Join-Path $env:LOCALAPPDATA "nvim"
+if (Test-Path $nvimDir) {
+    Write-Host "    keeping your existing nvim config"
 } else {
-    $nvimDir = Join-Path $env:LOCALAPPDATA "nvim"
-    Backup-IfExists $nvimDir
-    Copy-Item (Join-Path $Dotfiles "home\.config\nvim") $nvimDir -Recurse -Force
-    Write-Host "    nvim (previous config backed up)"
+    git clone --depth 1 https://github.com/LazyVim/starter $nvimDir 2>&1 | Select-Object -Last 1
+    Remove-Item (Join-Path $nvimDir ".git") -Recurse -Force -ErrorAction SilentlyContinue
+    Write-Host "    nvim (LazyVim starter)"
 }
+
+# Pi - Kun's theme, Calm extension, and settings. Copied over (merged into)
+# the existing agent dir so herdr's generated hook file there survives.
+$piAgent = Join-Path $env:USERPROFILE ".pi\agent"
+New-Item -ItemType Directory -Force $piAgent | Out-Null
+foreach ($d in "themes", "extensions") {
+    Copy-Item (Join-Path $Dotfiles "home\.pi\agent\$d") $piAgent -Recurse -Force
+}
+foreach ($f in "models.json", "settings.json") {
+    Backup-IfExists (Join-Path $piAgent $f)
+    Copy-Item (Join-Path $Dotfiles "home\.pi\agent\$f") (Join-Path $piAgent $f) -Force
+}
+Write-Host "    pi theme, extensions, settings"
 
 # One agent policy, three agents. Copies, same policy file.
 foreach ($dest in @(
@@ -267,12 +286,16 @@ foreach ($t in "gh-axi", "chrome-devtools-axi", "lavish-axi") {
 }
 herdr integration status 2>$null | Select-Object -First 4 | ForEach-Object { Write-Host "    $_" }
 
+Step "/kun skill"
+# Kun's living knowledge base, refreshed daily. Ask any agent: /kun <anything>
+npx -y skills add kunchenguid/kun -g -y *> $null
+if ($LASTEXITCODE -eq 0) { Write-Host "    installed" }
+else { Warn "Could not add the /kun skill. Run: npx skills add kunchenguid/kun -g" }
+
 # ---------------------------------------------------------------------------
-if (-not $SkipNvim) {
-    Step "Bootstrapping Neovim plugins"
-    nvim --headless "+Lazy! sync" +qa *> $null
-    Write-Host "    done (run :Lazy inside nvim if anything looks off)"
-}
+Step "Bootstrapping Neovim plugins"
+nvim --headless "+Lazy! sync" +qa *> $null
+Write-Host "    done (run :Lazy inside nvim if anything looks off)"
 
 # ---------------------------------------------------------------------------
 Step "Checking everything"

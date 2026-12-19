@@ -25,10 +25,14 @@ exactly where each one is called.
 
 | Repo | Source | Lands in |
 |---|---|---|
-| FirstMate | `kunchenguid/firstmate` | `~/kun-agent-workspace` |
+| FirstMate | `kunchenguid/firstmate` | `~/kun-agent-workspace` (unmodified) |
+| LazyVim starter | `LazyVim/starter` | `~/.config/nvim` (Windows: `%LOCALAPPDATA%\nvim`), only if empty |
 
-FirstMate is cloned directly from `kunchenguid/firstmate` and kept on its
-normal upstream branch. This setup does not patch or fork the FirstMate clone.
+## Agent skills
+
+| Skill | Source |
+|---|---|
+| `/kun` | `npx skills add kunchenguid/kun -g -y` - Kun's knowledge base, refreshed daily |
 
 ## npm, installed globally
 
@@ -69,18 +73,26 @@ pulls the upstream release tarball into `~/.local/bin` instead.
 
 Homebrew (required, not installed for you): `git gh jq ripgrep fd fzf lazygit
 neovim starship zsh-autosuggestions zsh-syntax-highlighting node`, plus casks
-`wezterm` and `font-hack-nerd-font`.
+`wezterm`, `font-hack-nerd-font`, and `infinitary-labs/tap/infinitary`
+([Infinitary](https://github.com/infinitary-labs/infinitary-apps), Kun's
+desktop harness; it updates through Homebrew when installed this way).
 
 ## Config files vendored in this repo
 
 Taken from [`kunchenguid/dotfiles`](https://github.com/kunchenguid/dotfiles),
 MIT No Attribution:
 
-- `home/.config/nvim/` - unmodified
 - `home/.config/herdr/config.toml` - unmodified
-- `home/.claude/settings.json` - unmodified
+- `home/.config/wezterm/wezterm.lua` - unmodified (macOS/Linux)
+- `home/.pi/agent/` - unmodified: settings, model overrides, rose-pine-moon
+  theme, the Calm extension, and the terminal status title extension
+- `home/.claude/settings.json` - adapted; the statusline runs
+  `bin/statusline.sh` (model, context, quota) instead of his inline one-liner
 - `home/AGENTS.md` - adapted; his engineering rules kept, personal
   writing-style rules dropped
+
+To refresh any of these, compare against the same path in his repo; the files
+change rarely, but his Pi config did grow after kunfig first vendored his setup.
 
 Written for this repo:
 

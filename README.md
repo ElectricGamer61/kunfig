@@ -1,10 +1,11 @@
 # kunfig
 
-**Kun Chen's agentic engineering setup, on any machine.**
+**Kun Chen's agentic engineering setup, on any machine - in one command.**
 
-[Kun's dotfiles](https://github.com/kunchenguid/dotfiles) are macOS, built on
-Nix. This is a port: the same tools, the same configs, the same keybindings,
-installed the way each platform actually wants them. Four supported paths:
+Sign in to a new machine, point your agent at this repo, and it installs the
+whole stack. [Kun's dotfiles](https://github.com/kunchenguid/dotfiles) are
+macOS-only and built on Nix; this installs the same tools, configs, and
+keybindings the way each platform actually wants them. Four supported paths:
 
 | Platform | Installer | Commands |
 |---|---|---|
@@ -20,10 +21,12 @@ Maybe twenty minutes, most of it downloads.
 ## What you get
 
 ```text
+Infinitary  (macOS - Kun's desktop harness: one first mate, results as cards)
+
 WezTerm  (rose-pine, Hack Nerd Font)
 └── your shell  (zsh + starship, or PowerShell 7 + starship on native Windows)
     └── Herdr
-        └── Pi running as FirstMate
+        └── Pi running as FirstMate  (Kun's Pi config: theme, Calm mode)
             ├── Pi crewmates
             ├── OpenCode
             ├── Claude Code
@@ -31,15 +34,20 @@ WezTerm  (rose-pine, Hack Nerd Font)
             ├── No Mistakes
             ├── gnhf  (overnight loops)
             └── AXI tools
+
+/kun  - Kun's living knowledge base as an agent skill, refreshed daily
 ```
 
-FirstMate is cloned directly from the official upstream repository, so the
-setup stays on the supported upstream version without a local overlay.
+FirstMate is cloned from upstream and left unmodified.
 
 Plus the shell Kun actually works in: **zsh** with autosuggestions and syntax
 highlighting (on native Windows: **PowerShell 7** with PSReadLine predictions,
 the same ghost-text-plus-Ctrl+F feel), a **starship** prompt, **Neovim** with
-his rose-pine config, and `rg` `fd` `fzf` `jq` `lazygit`.
+**LazyVim**, and `rg` `fd` `fzf` `jq` `lazygit`.
+
+**Infinitary** is installed on macOS only for now. Its Linux and Windows builds
+exist (Windows is experimental and unsigned) - grab them from
+[getinfinitary.com/downloads](https://getinfinitary.com/downloads/) if you want it there.
 
 ---
 
@@ -81,13 +89,26 @@ bash '/mnt/c/Users/YOU/Downloads/kunfig/install/wsl.sh'
 
 ### Linux or macOS
 
+On a fresh machine, no download needed:
+
 ```bash
-bash install.sh
+curl -fsSL https://raw.githubusercontent.com/ElectricGamer61/kunfig/main/install.sh | bash
 ```
 
-Detects your platform and runs `install/linux.sh` (Debian/Ubuntu, apt) or
-`install/macos.sh` (Homebrew required). Linux gets WezTerm and the font
-installed too; macOS gets them via brew casks.
+Or from a checkout: `bash install.sh`. Either way it detects your platform and
+runs `install/linux.sh` (Debian/Ubuntu, apt) or `install/macos.sh`. **macOS
+needs [Homebrew](https://brew.sh) first** - install it, then run the line above.
+
+### Or just ask your agent
+
+Open any agent in a terminal on the new machine and say:
+
+```text
+Set this machine up from github.com/ElectricGamer61/kunfig
+```
+
+The repo's `AGENTS.md` tells it how, including which steps to hand back to you
+(passwords, sign-ins, trust prompts).
 
 ### Then open WezTerm
 
@@ -269,13 +290,17 @@ need Developer Mode): edit in `~\.kunfig` and re-run
 
 | You edit | It changes |
 |---|---|
-| `home/.config/nvim/` | Neovim |
+| `home/.config/wezterm/wezterm.lua` | terminal on macOS/Linux (Kun's, with blur and dim-unfocused) |
 | `home/.config/herdr/config.toml` | Herdr keybindings |
+| `home/.pi/agent/` | Pi theme, Calm extension, settings, model overrides |
 | `home/.claude/settings.json` | Claude Code theme and statusline |
 | `home/AGENTS.md` | agent policy for Claude, Codex, **and** opencode at once |
 | `home/.zshrc` | your shell on WSL/Linux/macOS (copy - re-run the installer) |
 | `windows/Microsoft.PowerShell_profile.ps1` | your shell on native Windows (copy - re-run) |
 | `windows/.wezterm.lua` | terminal on Windows, both modes (copy - re-run) |
+
+Neovim is the stock [LazyVim](https://www.lazyvim.org/) starter, cloned fresh
+on install and never written over an existing config. Customize it in place.
 
 ---
 
@@ -285,6 +310,8 @@ Deliberate choices, not oversights.
 
 - **No Nix.** apt/winget/Homebrew, nvm, and the upstream installers instead -
   whatever each platform actually uses.
+- **LazyVim instead of Kun's hand-rolled Neovim config.** Batteries included
+  (LSP, completion, treesitter) rather than his deliberately minimal setup.
 - **`AGENTS.md` is adapted.** His engineering rules are kept. His personal
   writing-style rules are not. Edit it to taste.
 - **No `cc` / `co` aliases.** In Kun's setup those are
@@ -324,8 +351,8 @@ Defender's protection history before assuming the installer failed.
 ## Credits
 
 Everything worth copying here is [Kun Chen's](https://github.com/kunchenguid).
-The Neovim and Herdr configs are his files, unmodified. This repo is just the
-Windows plumbing around them.
+The Herdr, WezTerm (macOS/Linux), and Pi configs are his files, unmodified.
+This repo is the cross-platform plumbing around them.
 
 His dotfiles are MIT No Attribution, so this is fine to copy and fork freely.
 

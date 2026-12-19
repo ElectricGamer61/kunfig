@@ -52,6 +52,8 @@ for pair in \
   "$HOME/.config/herdr|herdr keybindings" \
   "$HOME/.config/nvim|neovim config" \
   "$HOME/.claude/settings.json|claude settings" \
+  "$HOME/.pi/agent/settings.json|pi settings" \
+  "$HOME/.pi/agent/extensions|pi extensions" \
   "$HOME/.claude/CLAUDE.md|agent policy (claude)" \
   "$HOME/.codex/AGENTS.md|agent policy (codex)" \
   "$HOME/.config/opencode/AGENTS.md|agent policy (opencode)"; do
@@ -71,8 +73,14 @@ herdr integration status 2>/dev/null || bad "could not read herdr integration st
 echo
 echo "== FirstMate =="
 [ -d "$FM/.git" ] && ok "$FM" || bad "FirstMate missing at $FM"
-[ "$(cat "$FM/config/backend" 2>/dev/null)" = "herdr" ] && ok "backend: herdr" || bad "backend is not herdr"
-[ "$(cat "$FM/config/crew-harness" 2>/dev/null)" = "pi" ] && ok "crew harness: pi" || bad "crew harness is not pi"
+BACKEND="$(cat "$FM/config/backend" 2>/dev/null || true)"
+case "$BACKEND" in
+  herdr|tmux|zellij|cmux|orca) ok "backend: $BACKEND" ;;
+  *) bad "backend '$BACKEND' is not one FirstMate supports (herdr, tmux, zellij, cmux, orca)" ;;
+esac
+# The crew harness is a personal choice (pi, claude, codex...); any is fine.
+CREW="$(cat "$FM/config/crew-harness" 2>/dev/null || true)"
+[ -n "$CREW" ] && ok "crew harness: $CREW" || bad "no crew harness set in $FM/config/crew-harness"
 
 echo
 echo "== GitHub =="

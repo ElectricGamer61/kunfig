@@ -72,7 +72,8 @@ if (Test-Path (Join-Path $FM ".git")) { Ok $FM } else { Bad "FirstMate missing a
 $backend = (Get-Content (Join-Path $FM "config\backend") -ErrorAction SilentlyContinue | Select-Object -First 1)
 $crew    = (Get-Content (Join-Path $FM "config\crew-harness") -ErrorAction SilentlyContinue | Select-Object -First 1)
 if ("$backend".Trim() -eq "herdr") { Ok "backend: herdr" } else { Bad "backend is '$backend', expected herdr (tmux does not exist on native Windows)" }
-if ("$crew".Trim() -eq "pi")       { Ok "crew harness: pi" } else { Bad "crew harness is '$crew', expected pi" }
+# The crew harness is a personal choice (pi, claude, codex...); any is fine.
+if ("$crew".Trim()) { Ok "crew harness: $("$crew".Trim())" } else { Bad "no crew harness set in $FM\config\crew-harness" }
 if (Test-Path (Join-Path $FM "projects")) { Ok "projects\" } else { Bad "missing $FM\projects" }
 
 ""

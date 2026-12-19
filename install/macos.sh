@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# kunfig - macOS. This is Kun's own platform, so this path is the closest to
-# his upstream dotfiles (which are Nix-based; this uses plain Homebrew).
+# kunfig - macOS. This is Kun's own platform, so this path tracks his upstream
+# dotfiles closely (his are Nix-based; this uses plain Homebrew).
 #
 #   bash install/macos.sh
 #
@@ -16,6 +16,21 @@ STAMP="$(date +%Y%m%d%H%M%S)"
 log()  { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
 warn() { printf '\033[1;33m    warning: %s\033[0m\n' "$*"; }
 die()  { printf '\n\033[1;31mERROR: %s\033[0m\n\n' "$*" >&2; exit 1; }
+
+backup() {
+  if [ -e "$1" ] || [ -L "$1" ]; then
+    mv "$1" "$1.backup.$STAMP"
+    echo "    backed up $(basename "$1")"
+  fi
+}
+link() {
+  local target="$1" dest="$2"
+  mkdir -p "$(dirname "$dest")"
+  [ -L "$dest" ] && [ "$(readlink "$dest")" = "$target" ] && return 0
+  backup "$dest"
+  ln -sfn "$target" "$dest"
+  echo "    $dest"
+}
 
 cat <<'BANNER'
 
@@ -69,7 +84,8 @@ fi
 # ---------------------------------------------------------------------------
 log "Homebrew packages"
 brew install git gh jq ripgrep fd fzf lazygit neovim starship \
-  zsh-autosuggestions zsh-syntax-highlighting 2>/dev/null || true
+  zsh-autosuggestions zsh-syntax-highlighting \
+  || warn "Some brew packages failed; verify.sh will name them."
 command -v node >/dev/null 2>&1 || brew install node
 
 log "WezTerm + Hack Nerd Font"
@@ -78,12 +94,22 @@ if ! command -v wezterm >/dev/null 2>&1 && [ ! -d /Applications/WezTerm.app ]; t
 else
   echo "    wezterm already installed"
 fi
-brew install --cask font-hack-nerd-font 2>/dev/null || true
+brew install --cask font-hack-nerd-font 2>/dev/null || echo "    font already installed"
+
+log "Infinitary"
+# Kun's desktop harness: one first mate, a crew of agents, results as cards.
+# Updates come through Homebrew when installed this way.
+if [ -d /Applications/Infinitary.app ]; then
+  echo "    already installed"
+else
+  brew install --cask infinitary-labs/tap/infinitary \
+    || warn "Infinitary did not install. Download it from https://getinfinitary.com/downloads/"
+fi
 
 # ---------------------------------------------------------------------------
 log "Pi"
 command -v pi >/dev/null 2>&1 || npm install -g --ignore-scripts @earendil-works/pi-coding-agent
-mkdir -p "$HOME/.pi/agent/extensions"
+mkdir -p "$HOME/.pi/agent"
 
 log "OpenCode"
 command -v opencode >/dev/null 2>&1 || curl -fsSL https://opencode.ai/install | bash
@@ -115,33 +141,24 @@ command -v gnhf >/dev/null 2>&1 || npm install -g gnhf
 
 log "FirstMate"
 if [ -d "$FM/.git" ]; then
-  echo "    already at $FM"
+  # Stay on current upstream across re-runs, but never touch a checkout with
+  # local edits or local commits - fast-forward only.
+  if [ -z "$(git -C "$FM" status --porcelain)" ]; then
+    git -C "$FM" pull --ff-only -q && echo "    updated $FM to current upstream" \
+      || warn "Could not fast-forward FirstMate; leaving it as is."
+  else
+    warn "FirstMate has local changes; leaving it alone."
+  fi
 else
   git clone https://github.com/kunchenguid/firstmate.git "$FM"
 fi
-mkdir -p "$FM/config"
-# tmux is FirstMate's reference backend and works fine on macOS; herdr is what
-# Kun demos and what the other kunfig platforms use. Herdr keeps all four
-# platforms identical, so that is the default here too.
-printf 'herdr\n' > "$FM/config/backend"
-printf 'pi\n'    > "$FM/config/crew-harness"
+mkdir -p "$FM/config" "$FM/projects"
+# Defaults only: a re-run must not reset a backend or harness you chose since.
+[ -s "$FM/config/backend" ]      || printf 'herdr\n' > "$FM/config/backend"
+[ -s "$FM/config/crew-harness" ] || printf 'pi\n'    > "$FM/config/crew-harness"
+echo "    backend: $(cat "$FM/config/backend"), crew harness: $(cat "$FM/config/crew-harness")"
 
 # ---------------------------------------------------------------------------
-backup() {
-  if [ -e "$1" ] || [ -L "$1" ]; then
-    mv "$1" "$1.backup.$STAMP"
-    echo "    backed up $(basename "$1")"
-  fi
-}
-link() {
-  local target="$1" dest="$2"
-  mkdir -p "$(dirname "$dest")"
-  [ -L "$dest" ] && [ "$(readlink "$dest")" = "$target" ] && return 0
-  backup "$dest"
-  ln -sfn "$target" "$dest"
-  echo "    $dest"
-}
-
 log "Commands"
 mkdir -p "$HOME/.local/bin"
 ln -sfn "$DOTFILES/bin/quota" "$HOME/.local/bin/quota"
@@ -149,34 +166,39 @@ chmod +x "$DOTFILES/bin/"*.sh "$DOTFILES/bin/quota" 2>/dev/null || true
 echo "    quota"
 
 log "Linking configs"
-# macOS uses Kun's original wezterm config semantics: no WSL domain, native blur.
-if [ ! -f "$HOME/.wezterm.lua" ]; then
-  cat > "$HOME/.wezterm.lua" <<'WEZ'
--- kunfig (macOS) - matches kunchenguid/dotfiles wezterm.lua
-local wezterm = require("wezterm")
-local config = wezterm.config_builder()
-config.color_scheme = "rose-pine-moon"
-config.font = wezterm.font("Hack Nerd Font")
-config.font_size = 15.0
-config.window_background_opacity = 0.8
-config.macos_window_background_blur = 50
-config.hide_tab_bar_if_only_one_tab = true
-config.window_decorations = "RESIZE"
-return config
-WEZ
-  echo "    wrote ~/.wezterm.lua"
-else
-  echo "    kept existing ~/.wezterm.lua"
-fi
+# Real files stay in $DOTFILES and $HOME points at them, so editing the repo
+# edits your live config with no rebuild step.
+link "$DOTFILES/home/.config/wezterm"       "$HOME/.config/wezterm"
+# A ~/.wezterm.lua competes with ~/.config/wezterm; move it aside.
+[ -f "$HOME/.wezterm.lua" ] && [ ! -L "$HOME/.wezterm.lua" ] && backup "$HOME/.wezterm.lua"
 link "$DOTFILES/home/.config/herdr"         "$HOME/.config/herdr"
-link "$DOTFILES/home/.config/nvim"          "$HOME/.config/nvim"
 link "$DOTFILES/home/.claude/settings.json" "$HOME/.claude/settings.json"
+link "$DOTFILES/home/.pi/agent/themes"        "$HOME/.pi/agent/themes"
+link "$DOTFILES/home/.pi/agent/extensions"    "$HOME/.pi/agent/extensions"
+link "$DOTFILES/home/.pi/agent/models.json"   "$HOME/.pi/agent/models.json"
+link "$DOTFILES/home/.pi/agent/settings.json" "$HOME/.pi/agent/settings.json"
+# One agent policy, three agents.
 link "$DOTFILES/home/AGENTS.md" "$HOME/.claude/CLAUDE.md"
 link "$DOTFILES/home/AGENTS.md" "$HOME/.codex/AGENTS.md"
 link "$DOTFILES/home/AGENTS.md" "$HOME/.config/opencode/AGENTS.md"
 
+log "Neovim (LazyVim)"
+NVIM_DIR="$HOME/.config/nvim"
+# An older kunfig linked Kun's own nvim config here; LazyVim replaces it.
+if [ -L "$NVIM_DIR" ] && [[ "$(readlink "$NVIM_DIR")" == "$DOTFILES"* ]]; then
+  backup "$NVIM_DIR"
+fi
+if [ -e "$NVIM_DIR" ]; then
+  echo "    keeping your existing $NVIM_DIR"
+else
+  git clone --depth 1 https://github.com/LazyVim/starter "$NVIM_DIR"
+  rm -rf "$NVIM_DIR/.git"
+fi
+
 # ---------------------------------------------------------------------------
 log "Agent integrations"
+# MUST run after the links above: these merge hook entries into files that
+# are now symlinks, so their edits land where the live config reads them.
 for i in pi opencode claude; do
   herdr integration install "$i" >/dev/null || warn "Herdr $i integration needs attention."
 done
@@ -184,14 +206,17 @@ for t in gh-axi chrome-devtools-axi lavish-axi; do
   "$t" setup hooks >/dev/null || warn "$t hook setup needs attention."
 done
 
+log "/kun skill"
+# Kun's living knowledge base, refreshed daily. Ask any agent: /kun <anything>
+npx -y skills add kunchenguid/kun -g -y >/dev/null 2>&1 \
+  && echo "    installed" || warn "Could not add the /kun skill. Run: npx skills add kunchenguid/kun -g"
+
 # ---------------------------------------------------------------------------
 log "Shell"
 # macOS already ships zsh as the default shell; just install the config.
 backup "$HOME/.zshrc";              cp "$DOTFILES/home/.zshrc" "$HOME/.zshrc"
 mkdir -p "$HOME/.config"
 backup "$HOME/.config/starship.toml"; cp "$DOTFILES/home/.config/starship.toml" "$HOME/.config/starship.toml"
-
-mkdir -p "${FM_HOME:-$HOME/kun-agent-workspace}/projects"
 
 # ---------------------------------------------------------------------------
 log "Bootstrapping Neovim plugins"
@@ -211,12 +236,13 @@ cat <<EOF
 
 $(printf '\033[1;32m  Done.\033[0m')
 
-  Open WezTerm.
+  The steps below need you - sign-ins and trust prompts are yours by design:
 
-  Next:
-    claude            sign in to Claude Code
-    firstmate         launch Herdr in the FirstMate workspace
-    pi                start Pi (run this inside Herdr)
+    gh auth login     GitHub access for repos and gh-axi
+    claude            sign in to Claude Code (Infinitary uses this copy too)
+    Infinitary        open it from Applications and pick your AI providers
+    firstmate         or the terminal route: Herdr in the FirstMate workspace,
+                      then pi inside it (approve trust once, then /login)
 
   Your config lives in $DOTFILES. Edit it there; the changes are live.
 

@@ -162,7 +162,7 @@ command -v starship >/dev/null 2>&1 || \
 
 log "Pi"
 command -v pi >/dev/null 2>&1 || npm install -g --ignore-scripts @earendil-works/pi-coding-agent
-mkdir -p "$HOME/.pi/agent/extensions"
+mkdir -p "$HOME/.pi/agent"
 
 log "OpenCode"
 command -v opencode >/dev/null 2>&1 || curl -fsSL https://opencode.ai/install | bash
@@ -194,13 +194,22 @@ command -v gnhf >/dev/null 2>&1 || npm install -g gnhf
 
 log "FirstMate"
 if [ -d "$FM/.git" ]; then
-  echo "    already at $FM"
+  # Stay on current upstream across re-runs, but never touch a checkout with
+  # local edits or local commits - fast-forward only.
+  if [ -z "$(git -C "$FM" status --porcelain)" ]; then
+    git -C "$FM" pull --ff-only -q && echo "    updated $FM to current upstream" \
+      || warn "Could not fast-forward FirstMate; leaving it as is."
+  else
+    warn "FirstMate has local changes; leaving it alone."
+  fi
 else
   git clone https://github.com/kunchenguid/firstmate.git "$FM"
 fi
 mkdir -p "$FM/config"
-printf 'herdr\n' > "$FM/config/backend"
-printf 'pi\n'    > "$FM/config/crew-harness"
+# Defaults only: a re-run must not reset a backend or harness you chose since.
+[ -s "$FM/config/backend" ]      || printf 'herdr\n' > "$FM/config/backend"
+[ -s "$FM/config/crew-harness" ] || printf 'pi\n'    > "$FM/config/crew-harness"
+echo "    backend: $(cat "$FM/config/backend"), crew harness: $(cat "$FM/config/crew-harness")"
 
 # ---------------------------------------------------------------------------
 backup() {
@@ -224,12 +233,29 @@ chmod +x "$DOTFILES/bin/"*.sh "$DOTFILES/bin/quota" 2>/dev/null || true
 echo "    quota"
 
 log "Linking configs"
+link "$DOTFILES/home/.config/wezterm"       "$HOME/.config/wezterm"
 link "$DOTFILES/home/.config/herdr"         "$HOME/.config/herdr"
-link "$DOTFILES/home/.config/nvim"          "$HOME/.config/nvim"
 link "$DOTFILES/home/.claude/settings.json" "$HOME/.claude/settings.json"
+link "$DOTFILES/home/.pi/agent/themes"        "$HOME/.pi/agent/themes"
+link "$DOTFILES/home/.pi/agent/extensions"    "$HOME/.pi/agent/extensions"
+link "$DOTFILES/home/.pi/agent/models.json"   "$HOME/.pi/agent/models.json"
+link "$DOTFILES/home/.pi/agent/settings.json" "$HOME/.pi/agent/settings.json"
 link "$DOTFILES/home/AGENTS.md" "$HOME/.claude/CLAUDE.md"
 link "$DOTFILES/home/AGENTS.md" "$HOME/.codex/AGENTS.md"
 link "$DOTFILES/home/AGENTS.md" "$HOME/.config/opencode/AGENTS.md"
+
+log "Neovim (LazyVim)"
+NVIM_DIR="$HOME/.config/nvim"
+# An older kunfig linked Kun's own nvim config here; LazyVim replaces it.
+if [ -L "$NVIM_DIR" ] && [[ "$(readlink "$NVIM_DIR")" == "$DOTFILES"* ]]; then
+  backup "$NVIM_DIR"
+fi
+if [ -e "$NVIM_DIR" ]; then
+  echo "    keeping your existing $NVIM_DIR"
+else
+  git clone --depth 1 https://github.com/LazyVim/starter "$NVIM_DIR"
+  rm -rf "$NVIM_DIR/.git"
+fi
 
 # ---------------------------------------------------------------------------
 log "Agent integrations"
@@ -239,6 +265,11 @@ done
 for t in gh-axi chrome-devtools-axi lavish-axi; do
   "$t" setup hooks >/dev/null || warn "$t hook setup needs attention."
 done
+
+log "/kun skill"
+# Kun's living knowledge base, refreshed daily. Ask any agent: /kun <anything>
+npx -y skills add kunchenguid/kun -g -y >/dev/null 2>&1 \
+  && echo "    installed" || warn "Could not add the /kun skill. Run: npx skills add kunchenguid/kun -g"
 
 # ---------------------------------------------------------------------------
 log "Shell"
