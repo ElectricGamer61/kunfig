@@ -50,8 +50,22 @@ BANNER
 # ---------------------------------------------------------------------------
 [ "$(uname -s)" = "Darwin" ] || die "This is the macOS path. Use install/linux.sh or install/wsl.sh instead."
 
+# A fresh Homebrew is not on PATH until its shellenv runs: Apple Silicon keeps
+# it in /opt/homebrew, Intel in /usr/local. Find it either way.
+for b in /opt/homebrew/bin/brew /usr/local/bin/brew; do
+  command -v brew >/dev/null 2>&1 && break
+  [ -x "$b" ] && eval "$("$b" shellenv)"
+done
 command -v brew >/dev/null 2>&1 \
-  || die "Homebrew is required. Install it first: https://brew.sh"
+  || die "Homebrew is required, and installing it needs your password. Run:
+       /bin/bash -c \"\$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\"
+       then re-run this installer."
+
+# The Treehouse and No Mistakes installers use ~/.local/bin only when it is
+# already on PATH, and otherwise fall back to /usr/local/bin with sudo - which
+# stalls an agent-run install on a password prompt. Put it on PATH up front.
+mkdir -p "$HOME/.local/bin"
+export PATH="$HOME/.local/bin:$HOME/.opencode/bin:$PATH"
 
 # Find the repo. This script lives in install/, so the repo root is one level
 # up. If this was piped from curl there is no local checkout; clone one.

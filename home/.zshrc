@@ -2,6 +2,12 @@
 # The live ~/.zshrc is a copy of this file. Edit here, then re-run the
 # installer, or just edit ~/.zshrc directly if you prefer.
 
+# Homebrew (macOS): Apple Silicon keeps it in /opt/homebrew, Intel in
+# /usr/local. Without this, nothing brew installed is on PATH in a new shell.
+for b in /opt/homebrew/bin/brew /usr/local/bin/brew; do
+  [ -x "$b" ] && eval "$("$b" shellenv)" && break
+done
+
 export PATH="$HOME/.local/bin:$HOME/.opencode/bin:$PATH"
 export EDITOR=nvim
 

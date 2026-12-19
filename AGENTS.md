@@ -12,21 +12,38 @@ live under `home/` and `windows/`; small scripts under `bin/` and `scripts/`.
 
 ## Setting up a new device
 
-When asked to set this machine up from kunfig:
+When asked to set this machine up from kunfig (or "download everything"):
 
-1. Detect the platform and run its installer. Each is re-runnable.
-   - macOS: Homebrew must exist first (https://brew.sh - it also brings git).
-     Then `bash install.sh`, or with no checkout:
+1. **macOS only - Homebrew first.** If `brew` is missing (also check
+   `/opt/homebrew/bin/brew`), the human must install it, because it needs
+   their password. Give them this and wait:
+   `/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"`
+2. **Run the installer in the background.** It takes about 20 minutes, longer
+   than a foreground command's time limit; quiet stretches are downloads, so
+   never kill and restart it.
+   - macOS, Linux (Debian/Ubuntu), WSL:
      `curl -fsSL https://raw.githubusercontent.com/ElectricGamer61/kunfig/main/install.sh | bash`
-   - Linux (Debian/Ubuntu) or WSL: same command; it dispatches itself.
+     (or `bash install.sh` from a checkout; it dispatches itself)
    - Native Windows: `Set-ExecutionPolicy -Scope Process Bypass; .\install.ps1 -Mode native`
-2. Linux and WSL ask for the sudo password once. That prompt is the human's to
-   answer; never ask for or handle the password yourself.
-3. The installer runs `verify.sh` (`verify.ps1` on Windows) at the end. Fix any
-   `FAIL`/`MISS` line before reporting done; `NOTE` lines are optional.
-4. Hand these to the human - they are sign-ins and trust decisions by design:
-   `gh auth login`, signing in to `claude`, and on macOS opening Infinitary
-   and choosing providers. Pi, if used, also asks for trust and `/login`.
+3. **Prompts are the human's.** Linux and WSL ask for the sudo password once;
+   macOS may ask to allow installing apps (Infinitary, WezTerm). Never ask for,
+   type, or handle a password yourself - tell the human what to answer.
+4. **Verify.** The installer ends by running `verify.sh` (`verify.ps1` on
+   Windows). Fix every `FAIL`/`MISS` line before reporting done; `NOTE` lines
+   are optional. Re-running the installer is always safe.
+5. **Hand over the sign-ins** - trust decisions by design: `gh auth login`,
+   signing in to `claude`, and on macOS opening Infinitary and choosing
+   providers. Pi, if used, also asks for trust and `/login`.
+
+### Updating an existing machine
+
+Re-run the installer (step 2): it pulls the latest kunfig and FirstMate and
+re-applies configs. It does not upgrade tools already installed, so then run
+these one at a time, checking each still works before the next:
+`brew update && brew upgrade` (macOS), `npm update -g`, `herdr update`,
+`treehouse update`, `no-mistakes update`, `pi update --self`,
+`npx skills update -g -y`. Then re-run `herdr integration install pi`, since
+herdr updates can change the integration.
 
 Projects are not part of this repo (it is public). On a new device, ask
 FirstMate or Infinitary to clone them from GitHub. Repos with no remote must be

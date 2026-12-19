@@ -109,14 +109,21 @@ needs [Homebrew](https://brew.sh) first** - install it, then run the line above.
 
 ### Or just ask your agent
 
-Open any agent in a terminal on the new machine and say:
+Open any agent on the new machine (the Claude app's Code tab works) and say:
 
 ```text
 Set this machine up from github.com/ElectricGamer61/kunfig
 ```
 
-The repo's `AGENTS.md` tells it how, including which steps to hand back to you
-(passwords, sign-ins, trust prompts).
+The repo's `AGENTS.md` tells it how, including which steps to hand back to you.
+Expect about 20 minutes. Your part:
+
+- **macOS:** install Homebrew if it asks (one command, needs your password),
+  and click Allow if macOS asks to let it install apps
+- **Linux/WSL:** type your password once when sudo asks
+- **At the end:** sign in to GitHub, Claude, and (on macOS) Infinitary
+
+Months later, say **"update my kunfig setup"** - the same file covers updating.
 
 ### Then open WezTerm
 
